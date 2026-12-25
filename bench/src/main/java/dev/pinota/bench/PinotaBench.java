@@ -2,7 +2,6 @@ package dev.pinota.bench;
 
 import com.destroystokyo.paper.event.server.ServerTickEndEvent;
 import com.sun.management.ThreadMXBean;
-import dev.pinota.PinotaPlugin;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -18,7 +17,7 @@ import java.util.Arrays;
 import java.util.Locale;
 
 /**
- * Prints what votes, hits and whole ticks cost. {@code hits} hits the closest mob, so it works with every pinata plugin,
+ * Prints what votes, hits and whole ticks cost. {@code hits} hits the closest mob, so hit.cooldown has to be 0,
  * and {@code ticks} can run with and without a party to see the difference.
  */
 public final class PinotaBench extends JavaPlugin implements Listener {
@@ -45,8 +44,9 @@ public final class PinotaBench extends JavaPlugin implements Listener {
             return true;
         }
         Player player = Bukkit.getPlayerExact(args[1]);
-        if (args[0].equals("votes") && getServer().getPluginManager().getPlugin("Pinota") instanceof PinotaPlugin pinota) {
-            measure("vote of a player", () -> pinota.votes().vote(args[1], "bench", ""));
+        if (args[0].equals("votes")) {
+            if (!getServer().getPluginManager().isPluginEnabled("Pinota")) return false;
+            measure("vote of a player", Vote.of(args[1]));
             return true;
         }
         if (player == null) return false;

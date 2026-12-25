@@ -76,6 +76,8 @@ public final class Pinata {
     private static final int BAR_TICKS = 20;
     /** Sweets that fly around at the same time. Many players hit it many times a second. */
     private static final int MOST_SWEETS = 30;
+    /** Between two sounds of a hit. More of them are one loud noise, and everyone gets each. */
+    private static final long SOUND_NANOS = 95_000_000;
     /** Below where it appeared. Further down it has fallen off something. */
     private static final int TOO_LOW = 30;
 
@@ -95,6 +97,7 @@ public final class Pinata {
     private @Nullable Chunk loaded;
     private volatile Location seen;
     private int hits;
+    private long lastSound = System.nanoTime() - SOUND_NANOS;
     private int age;
     private int bigAgain;
     private boolean landed;
@@ -363,8 +366,11 @@ public final class Pinata {
         hitter.hits++;
         hits++;
 
-        mob.playHurtAnimation(0);
-        hitSound();
+        if (now - lastSound >= SOUND_NANOS) {
+            lastSound = now;
+            mob.playHurtAnimation(0);
+            hitSound();
+        }
         candy(Math.min(3, MOST_SWEETS - sweets.get()));
         type.prizes().hit().give(plugin, player, "player", player.getName(), "hits", hitter.hits, "pinata", type.id());
         if (left() <= 0) {

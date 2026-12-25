@@ -63,14 +63,14 @@ See [Configuration](docs/CONFIGURATION.md) for everything: schedules, places, tr
 
 | 40 players online | No party | A pinata is out | Everyone hits it |
 | --- | --- | --- | --- |
-| Time for a tick | 2.4 ms | 2.8 ms | 3.3 ms |
-| Sent to each player | 0.4 KB/s | 2.1 KB/s | 8.5 KB/s |
+| Time for a tick | 1.9 ms | 2.0 ms | 3.2 ms |
+| Sent to each player | 0.2 KB/s | 1.8 KB/s | 8.7 KB/s |
 
-A server has 50 ms for each tick. By itself, a hit takes about 0.02 ms and a vote 0.02 to 0.03 ms, with rewards, texts and everything else. Votes are saved on a thread of their own, so the disk never holds up a tick. However many players hit at once, the bar changes at most four times a second, and no more than 30 sweets fly around until it breaks.
+A server has 50 ms for each tick. By itself, a hit takes about 0.02 ms and a vote 0.02 to 0.03 ms, with rewards, texts and everything else. Votes are saved on a thread of their own, so the disk never holds up a tick. However many players hit at once, the bar changes at most four times a second, a hit makes a sound at most ten times a second, and no more than 30 sweets fly around until it breaks.
 
 If your players have slow connections, `animation: 0` in `config.yml` stops the moving colours, which are most of what is sent while nobody hits it.
 
-<sub>Medians on Paper 1.21.11 with a 1.5 GB heap, on a cloud server with 4 cores that ran the players too: three rounds of 10 seconds with 40 players who hit 1.7 times a second and view 3 chunks, and rounds of 2000 hits and votes. Run it yourself: build `bench` with `./gradlew :bench:jar`, put it next to Pinota and use `/pinotabench`.</sub>
+<sub>On Paper 1.21.11 with a 1.5 GB heap, on a cloud server with 4 cores that ran the players too: the average tick of 10 seconds, as the median of six rounds, with 40 players who stand around the pinata, hit it 1.7 times a second and view 3 chunks. Hits and votes are medians of 2000. Run it yourself: build `bench` with `./gradlew :bench:jar`, put it next to Pinota and use `/pinotabench`.</sub>
 
 ## For developers
 
