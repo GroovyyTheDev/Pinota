@@ -1,0 +1,35 @@
+name: Pinota
+version: '${version}'
+main: dev.pinota.PinotaPlugin
+api-version: '1.21.4'
+folia-supported: true
+description: Pinata parties for votes, events and fun
+author: Groovified
+website: https://github.com/GroovyyTheDev/Pinota
+softdepend: [PlaceholderAPI, Votifier, NuVotifier, VotifierPlus]
+
+commands:
+  pinota:
+    description: Votes, pinata parties and their rewards
+    usage: /<command>
+    aliases: [pinata]
+  pinatavisibility:
+    description: Hide other players during pinata parties
+    usage: /<command> [hide|show|toggle|status]
+
+permissions:
+  pinota.use:
+    description: See votes and the next party
+    default: true
+  pinota.visibility:
+    description: Hide other players during parties
+    default: true
+  pinota.hit:
+    description: Hit pinatas
+    default: true
+  pinota.go:
+    description: Teleport to a pinata with /pinota go
+    default: op
+  pinota.admin:
+    description: Start parties, set places and rewards, reload
+    default: op

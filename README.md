@@ -1,0 +1,86 @@
+# Pinota
+
+[![Build](https://github.com/GroovyyTheDev/Pinota/actions/workflows/build.yml/badge.svg)](https://github.com/GroovyyTheDev/Pinota/actions/workflows/build.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+Pinata parties for Paper and Folia, started by votes, by the clock or by you.
+
+A pinata appears, everyone hits it, sweets fly out, and it runs, kicks and jumps until it breaks. Then everyone who helped gets a reward, and those with the most hits get more.
+
+![Three players hit a pinata, and sweets fly out](docs/party.png)
+
+- **Ready.** Put the jar in `plugins` and use `/pinota start`. Votes count as soon as a vote plugin such as NuVotifier is there.
+- **Easy.** A reward is one line: `"25% diamond 3"`. Or hold an item and use `/pinota reward`.
+- **Yours.** Any mob can be a pinata, with its own size, colours, tricks and rewards.
+- **Safe.** Votes of players who are away wait for them, and a party that a crash cuts off starts again.
+- **Light.** The work of a party is small, and players with slow computers can hide the crowd with `/pinatavisibility`. It sends nothing anywhere.
+
+## Install
+
+1. Download `Pinota-<version>.jar` from the [releases](https://github.com/GroovyyTheDev/Pinota/releases) and put it in `plugins`.
+2. Restart the server.
+3. Stand where pinatas should appear and use `/pinota place add arena 10`. Without a place they appear where the world spawns.
+
+One jar for Paper, Purpur and Folia, from 1.21.4 to the newest 26.x. Needs Java 21 or newer. Tested with players on Paper 1.21.4, 1.21.11 and 26.3 and on Folia 1.21.11 and 26.3. NuVotifier and PlaceholderAPI are used when they are installed.
+
+## Commands
+
+| Command | What it does | Permission |
+| --- | --- | --- |
+| `/pinota` | What is going on, and how far the next party is | `pinota.use` (everyone) |
+| `/pinota votes [player]`, `/pinota top` | Who voted how often | `pinota.use` |
+| `/pinatavisibility [hide\|show\|toggle\|status]` | Hide other players during parties | `pinota.visibility` (everyone) |
+| `/pinota go` | Teleport to the pinata | `pinota.go` (operators) |
+| `/pinota start [pinata] [place]`, `/pinota stop` | Start or end a party | `pinota.admin` (operators) |
+| `/pinota place add <name> [radius]` | Let pinatas appear where you stand | `pinota.admin` |
+| `/pinota reward <pinata> hit 25` | Add the item in your hand as a reward | `pinota.admin` |
+| `/pinota reload` | Read the files again | `pinota.admin` |
+
+`/pinata` works too. There are [more for votes and places](docs/CONFIGURATION.md#commands).
+
+## Configure
+
+```yaml
+# pinatas.yml
+frog:
+  mob: frog
+  name: "<green><b>FROG"
+  size: 2
+  hits: 40
+  tricks: { teleport: 10, jump: 20 }
+  rewards:
+    hit: ["30% slime_ball"]
+    everyone: ["diamond 2", "10% /eco give <player> 500"]
+    top:
+      1: ["diamond_block"]
+```
+
+See [Configuration](docs/CONFIGURATION.md) for everything: schedules, places, tricks, rewards with conditions, texts and placeholders.
+
+**PlaceholderAPI:** `%pinota_votes%`, `%pinota_party_left%`, `%pinota_top_1_name%` and [more](docs/CONFIGURATION.md#placeholders).
+
+## Performance
+
+| 40 players online | No party | A pinata is out | Everyone hits it |
+| --- | --- | --- | --- |
+| Time for a tick | 2.4 ms | 2.8 ms | 3.3 ms |
+| Sent to each player | 0.4 KB/s | 2.1 KB/s | 8.5 KB/s |
+
+A server has 50 ms for each tick. By itself, a hit takes about 0.02 ms and a vote 0.02 to 0.03 ms, with rewards, texts and everything else. Votes are saved on a thread of their own, so the disk never holds up a tick. However many players hit at once, the bar changes at most four times a second, and no more than 30 sweets fly around until it breaks.
+
+If your players have slow connections, `animation: 0` in `config.yml` stops the moving colours, which are most of what is sent while nobody hits it.
+
+<sub>Medians on Paper 1.21.11 with a 1.5 GB heap, on a cloud server with 4 cores that ran the players too: three rounds of 10 seconds with 40 players who hit 1.7 times a second and view 3 chunks, and rounds of 2000 hits and votes. Run it yourself: build `bench` with `./gradlew :bench:jar`, put it next to Pinota and use `/pinotabench`.</sub>
+
+## For developers
+
+```
+./gradlew build        # the jar is in build/libs
+./gradlew runServer    # a test server with Pinota on it
+```
+
+Found a bug? Open an [issue](https://github.com/GroovyyTheDev/Pinota/issues) with your `config.yml` and `pinatas.yml`. Pull requests are welcome; `./gradlew build` has to pass.
+
+## License
+
+[MIT](LICENSE)

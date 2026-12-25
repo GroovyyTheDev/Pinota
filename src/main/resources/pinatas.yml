@@ -1,0 +1,70 @@
+# Every pinata has a name of your choice. If there are several, one of them is picked for each party.
+# Only the mob is needed, everything else has a default.
+
+llama:
+  mob: llama             # any mob, for example pig, creeper or frog
+  name: "<gradient:#ff5484:#ffd068:#66ff83:#52d3ff:#b87cff:<phase>><b>PIÑATA"
+  size: 1                # 0.5 is half as big, 3 is huge
+  weight: 10             # how often it is picked, compared to the others
+
+  hits: 10               # how many it takes
+  hits-per-player: 3     # and this many more for everyone online
+  max-hits: 0            # but never more than this. 0 for no limit
+  seconds: 300           # then it gets away. 0 for never
+
+  speed: 1.4             # 0 to stand still
+  range: 20              # how far it runs from where it appeared
+  shy: 8                 # how close players have to be to make it run
+
+  glow: rainbow          # rainbow, random, off, or a colour such as gold. On Folia it is always white
+  particles: firework 3  # what circles around it and how many. none for nothing
+  hit-sound: ""          # for example block.sand.break. Empty for the sound of the mob
+  candy: [cookie, sweet_berries, cake, pink_dye, yellow_dye, light_blue_dye]   # flies out with every hit, just for show
+  fireworks: 6           # when it breaks
+  llama-color: random    # only for llamas: random, creamy, white, brown or gray
+  carpet: rainbow        # rainbow, random, none, or a colour such as light_blue
+  chest: false
+
+  # After a hit it may do one of these. The numbers are chances in percent, 0 is never.
+  # Each can have more settings: knockback: { chance: 10, radius: 6, strength: 1.1, sound: entity.zombie.attack_wooden_door }
+  tricks:
+    teleport: 8
+    knockback: 10
+    jump: 8
+    shrink: 6
+    speed: 6             # makes the players around it faster
+
+  # Written like those for votes in config.yml. "/pinota reward llama hit 25" adds the item in your hand.
+  rewards:
+    hit:                 # for every hit
+      - "30% cookie"
+      - "10% iron_ingot"
+      - "3% diamond"
+    last-hit:            # for the hit that breaks it
+      - "golden_apple"
+    everyone:            # for everyone who hit it at least min-hits times
+      - "diamond 2"
+      - "50% emerald 4"
+    top:                 # for those with the most hits
+      1: ["diamond 8"]
+      2: ["diamond 5"]
+      3: ["diamond 3"]
+    once: []             # commands that run one time, for example ["/weather clear"]
+  min-hits: 1            # 0 gives it to all who are online, even if they did not hit it
+
+golden_pig:
+  mob: pig
+  name: "<gradient:#ffe259:#ffa751:#ffe259:<phase>><b>GOLDEN PIG"
+  size: 1.6
+  weight: 1
+  hits: 25
+  hits-per-player: 4
+  glow: gold
+  particles: wax_on 3
+  candy: [gold_nugget, golden_carrot]
+  rewards:
+    hit: ["40% gold_ingot", "5% golden_apple"]
+    last-hit: ["enchanted_golden_apple"]
+    everyone: ["gold_block 2"]
+    top:
+      1: ["gold_block 8"]

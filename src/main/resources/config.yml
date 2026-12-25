@@ -1,0 +1,51 @@
+# Pinota works as it is: "/pinota start" throws a party where the world spawns, and votes do the same once a vote plugin
+# such as NuVotifier is installed. After a change, use /pinota reload.
+# What pinatas look like and give is in pinatas.yml.
+
+party:
+  votes: 20              # this many votes start a party. 0 to only start them in other ways
+  schedule: []           # start by themselves, for example ["sat 18:00", "daily 20:30"]
+  time-zone: auto        # of the schedule and of the month, for example Europe/Berlin
+  min-players: 1         # a party waits until this many players are online, so it is never wasted
+  countdown: 10          # seconds
+  pinatas: 1             # how many appear at once
+  places: []             # where, by the names of /pinota place. Empty for any of them
+  announce: everyone     # who hears about it: everyone, or world for those in the same world
+  bar: everyone          # who sees the bars at the top: everyone, world or off
+  bar-color: rainbow     # rainbow, pink, blue, red, green, yellow, purple or white
+  bar-style: notched_20  # progress, notched_6, notched_10, notched_12 or notched_20
+  animation: 10          # ticks between two steps of the colours. 0 stops them
+
+hit:
+  cooldown: 0.5          # seconds between two hits of the same player
+  items: []              # only these can hit, for example [stick, wooden_sword]. Empty for everything
+  voted-within: 0        # only for players who voted in the last hours. 0 for everyone
+
+# With /pinatavisibility players hide the others during a party, which helps slow computers.
+visibility:
+  enabled: true
+  world: ""              # only in this world. Empty for every world with a party
+
+votes:
+  listen: true           # false if another plugin takes care of votes
+  offline: true          # votes of players who are away give their rewards when they come back
+  max-waiting: 0         # the most votes that wait for one player. 0 for no limit
+  say-after: 2           # seconds. Votes from several sites come together, and this makes it one line in the chat
+  particles: happy_villager   # around someone who votes. none for nothing
+  backups: 7             # copies of votes.db, one for each day. 0 for none
+
+  # Every line is rolled by itself. A chance is optional, and a / makes it a command of the console:
+  #   "diamond 3", "25% golden_apple", "10% /eco give <player> 500"
+  # Easier: hold an item and use "/pinota reward vote 25".
+  # A reward can also have conditions. docs/CONFIGURATION.md on GitHub has all of them:
+  #   - { chance: 10, one-of: ["emerald 2", "golden_apple"], permission: my.vip, site: PlanetMinecraft, stop: true }
+  rewards:
+    - "iron_ingot 4"
+    - "25% diamond"
+    - "5% golden_apple"
+
+  # Extra rewards for a player's 10th vote, 50th vote and so on.
+  milestones:
+    10: ["diamond 5"]
+    50: ["diamond_block 2", "golden_apple 3"]
+    100: ["netherite_ingot"]

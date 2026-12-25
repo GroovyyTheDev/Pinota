@@ -1,0 +1,93 @@
+# Colours can be written in MiniMessage, & codes, hex codes and the colour names of HTML.
+# A text is sent to the chat. It can also have more parts: { chat, title, subtitle, actionbar, sound }.
+# Leave a text empty to turn it off.
+
+prefix: "<gradient:#ff5484:#ffd068:#66ff83:#52d3ff:#b87cff><b>PIÑATA</b></gradient> <gray>» <white>"
+
+vote:
+  one: "<#66ff83><player></#66ff83> voted! <progress>"
+  several: "<#66ff83><player></#66ff83> voted <count> times! <progress>"
+  progress: "<gray>(<#ffd068><votes><gray>/<goal> for a party)"
+  thanks: { sound: entity.player.levelup 1 1.25, actionbar: "<#66ff83>Thanks for your vote!" }
+  back: "Thanks for voting while you were away! Here are the rewards of <#ffd068><count></#ffd068> votes."
+  milestone: "<#66ff83><player></#66ff83> has voted <#ffd068><votes></#ffd068> times!"
+
+party:
+  countdown:
+    title: "<gradient:#ff5484:#ffd068:#66ff83:#52d3ff:#b87cff><b>PIÑATA PARTY"
+    subtitle: "in <#ffd068><seconds>"
+    sound: block.note_block.bit 0.6 1   # with a volume and a pitch
+  countdown-bar: "<gradient:#ff5484:#ffd068:#66ff83:#52d3ff:#b87cff><b>PIÑATA PARTY IN <seconds>"
+  waiting: "A party is ready! It starts when <#ffd068><players></#ffd068> players are online."
+  spawn:
+    chat: "<pinata><reset> is at <#ffd068><x> <y> <z></#ffd068> in <world>. Go and hit it!"
+    title: "<pinata>"
+    subtitle: "at <#ffd068><x> <y> <z>"
+    sound: entity.firework_rocket.launch
+  bar: "<pinata> <dark_gray>| <white><hits> hits left"
+  gone: "<pinata><reset> got away with <#ffd068><hits></#ffd068> hits left."
+
+broken:
+  chat: "<#66ff83><player></#66ff83> broke <pinata><reset>! The most hits:"
+  sound: ui.toast.challenge_complete
+broken-line: "<gray> <rank>. <white><player> <gray>- <#ffd068><hits>"
+
+hit:
+  left: { actionbar: "<#ffd068><hits></#ffd068> hits left" }
+  no-permission: { actionbar: "<#ff5484>You cannot hit pinatas." }
+  wrong-item: { actionbar: "<#ff5484>You cannot hit it with that. Use <items>." }
+  vote-first: { actionbar: "<#ff5484>Vote first, then you can hit it!" }
+
+trick:
+  teleport: { actionbar: "It is somewhere else now!" }
+  knockback: { actionbar: "It kicks back!" }
+  jump: { actionbar: "Up it goes!" }
+  shrink: { actionbar: "It is tiny now!" }
+  speed: { actionbar: "Run! You are faster for a moment." }
+
+info:
+  progress: "<#ffd068><votes></#ffd068> of <goal> votes for the next party."
+  next: "The next party by the clock starts in <#ffd068><time></#ffd068>."
+  countdown: "A party is about to start!"
+  running: "<pinata><reset> is at <#ffd068><x> <y> <z></#ffd068> in <world> with <hits> hits left."
+  waiting: "<#ffd068><count></#ffd068> more parties are waiting."
+  votes: "<#66ff83><player></#66ff83> has voted <#ffd068><month></#ffd068> times this month and <#ffd068><total></#ffd068> times in all."
+  top: "The most votes this month:"
+  top-line: "<gray> <rank>. <white><player> <gray>- <#ffd068><votes>"
+  top-empty: "Nobody has voted this month."
+
+visibility:
+  hidden: "Other players are hidden during parties now. Use <#ffd068>/pinatavisibility show</#ffd068> to see them again."
+  shown: "You see other players during parties again."
+  is-hidden: "Other players are <#ffd068>hidden</#ffd068> during parties."
+  is-shown: "Other players are <#ffd068>visible</#ffd068> during parties."
+  disabled: "Players cannot be hidden on this server."
+
+started: "A party is starting."
+queued: "A party is on already, so this one starts after it."
+stopped: "The party is over, and none are waiting."
+none-running: "There is no pinata right now."
+place-added: "Pinatas can appear at <#ffd068><place></#ffd068> now."
+place-removed: "Pinatas no longer appear at <#ffd068><place></#ffd068>."
+no-place: "There is no place called <#ffd068><place></#ffd068>. Stand somewhere and use /pinota place add <name>."
+places: "Pinatas appear at <#ffd068><count></#ffd068> places:"
+places-line: "<gray> - <white><place>"
+no-places: "There are no places, so pinatas appear where the world spawns. Stand somewhere and use /pinota place add <name>."
+corner-set: "This is <#ffd068><corner></#ffd068>. With both, use /pinota place add <name> box."
+corners-missing: "Set two corners in the same world first, with /pinota place pos1 and pos2."
+no-pinata: "There is no pinata called <#ffd068><pinata></#ffd068>."
+reward-added: "Added <#ffd068><reward></#ffd068> to <list>."
+reward-hold: "Hold the item that you want to add."
+votes-set: "The next party has <#ffd068><votes></#ffd068> of <goal> votes now."
+month-set: "<#66ff83><player></#66ff83> has <#ffd068><votes></#ffd068> votes this month now."
+month-reset: "Everyone starts this month with no votes again."
+waiting-votes: "The rewards of <#ffd068><count></#ffd068> votes are waiting for <#66ff83><player></#66ff83>."
+waiting-cleared: "Took away the rewards of <#ffd068><count></#ffd068> votes that were waiting for <#66ff83><player></#66ff83>."
+no-voter: "<#66ff83><player></#66ff83> has never voted."
+backup-made: "Made the copy <#ffd068><file></#ffd068> in the folder backups."
+backup-failed: "<#ff5484>There is no copy. The console says why."
+players-only: "Only players can do this."
+no-permission: "<#ff5484>You cannot do this."
+reloaded: "Read the files again: <#ffd068><count></#ffd068> pinatas."
+write-failed: "<#ff5484>The file could not be changed. The console says why."
+reload-failed: "<#ff5484>A file has a mistake, so nothing changed. The console says where."

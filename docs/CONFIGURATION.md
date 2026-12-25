@@ -1,0 +1,196 @@
+# Configuration
+
+Pinota has four files in `plugins/Pinota`:
+
+| File | What is in it |
+| --- | --- |
+| `config.yml` | when parties start, who can hit, votes and their rewards |
+| `pinatas.yml` | the pinatas: looks, hits, tricks and rewards |
+| `messages.yml` | every text, title and sound |
+| `places.yml` | where pinatas appear. `/pinota place` writes it |
+
+After a change, use `/pinota reload`. A mistake is named in the console, and when a file cannot be read at all, everything stays as it was. A setting that is not in a file has its default, so you can delete what you do not need.
+
+Votes are in `votes.db`. Do not edit it while the server runs. A copy for each of the last 7 days is in `backups`, and `/pinota backup` makes one right away. To go back to one, stop the server, delete `votes.db`, `votes.db-wal` and `votes.db-shm`, and put the copy there as `votes.db`.
+
+## When a party starts
+
+```yaml
+party:
+  votes: 20
+  schedule: ["sat 18:00", "daily 20:30"]
+  time-zone: Europe/Berlin
+  min-players: 5
+```
+
+Votes, the clock and `/pinota start` all start parties. If one is on already, the next waits until it is over. With `min-players` a party waits until enough players are online. Parties that wait are still there after a restart, and one that a restart cuts off starts again.
+
+A party of `/pinota start` does not wait for `min-players`.
+
+## Where pinatas appear
+
+Without any place they appear around the spot where the first world spawns. To choose, stand there and use one of these:
+
+| Command | Where |
+| --- | --- |
+| `/pinota place add arena 0` | exactly here |
+| `/pinota place add arena 20` | somewhere in 20 blocks around here |
+| `/pinota place add hall box` | on the ground between the corners of `/pinota place pos1` and `pos2` |
+| `/pinota place add sky air` | between them at any height, and then it falls down |
+
+Each party takes one of all places at random. To use only some, name them in `party.places`. `/pinota start llama arena` takes that place no matter what.
+
+Pinota looks for solid ground close to the height of the place, so halls and caves work too. A region where mobs cannot spawn is fine.
+
+## Pinatas
+
+Only the mob is needed. Every other setting is explained in `pinatas.yml`.
+
+```yaml
+frog:
+  mob: frog
+  name: "<green><b>FROG"
+  hits: 40
+```
+
+If there are several, each party picks one by its `weight`: one with 10 comes ten times as often as one with 1. With 0 it only comes when you name it in `/pinota start`.
+
+A name can have `<phase>` in a gradient, which makes the colours flow: `<gradient:red:gold:red:<phase>>`.
+
+On peaceful worlds the server takes monsters away, so a slime or a creeper needs another difficulty there.
+
+### Tricks
+
+A trick is a chance in percent, or a section with more:
+
+```yaml
+tricks:
+  teleport: 8
+  knockback: { chance: 10, radius: 6, strength: 1.5, sound: entity.zombie.attack_wooden_door 0.6 1.4 }
+```
+
+| Trick | What it does | `radius` | `strength` | `seconds` |
+| --- | --- | --- | --- | --- |
+| `teleport` | it is somewhere else | how far (10) | | |
+| `knockback` | throws players back | who is close enough (6) | how hard (1.1) | |
+| `jump` | jumps up | | how high (1.1) | |
+| `shrink` | is tiny for a moment | | | how long (5) |
+| `speed` | makes players faster, in water too | who is close enough (12) | level of the effect (3) | how long (4) |
+
+There is at most one after each hit.
+
+## Rewards
+
+A line is an item or a command of the console, with an optional chance in front. Every line is rolled by itself.
+
+```yaml
+rewards:
+  - "diamond 3"
+  - "25% golden_apple"
+  - "0.5% /lp user <player> parent addtemp vip 1d"
+  - "diamond_sword[enchantments={sharpness:5}]"
+```
+
+You do not have to write items by hand: hold one with everything on it and use `/pinota reward vote 25`, or `/pinota reward llama hit 25` for a pinata.
+
+If a reward needs more, write it as a map:
+
+```yaml
+rewards:
+  - { chance: 10, one-of: ["emerald 2", "golden_apple"], stop: true }
+  - { give: ["diamond 2", "/say <player> is a VIP"], permission: my.vip }
+  - { give: "gold_ingot 4", site: PlanetMinecraft }
+```
+
+| Setting | What it does |
+| --- | --- |
+| `give` | an item or command, or a list. All of them are given |
+| `one-of` | a list from which one is given, instead of `give` |
+| `chance` | in percent. Without it, always |
+| `permission` | only for players who have it |
+| `site` | only for votes of this site, or of a list of sites. The name is the one the site sends |
+| `stop: true` | if it is won, the rewards after it are not rolled |
+| `skip-offline: true` | not for votes of players who were away |
+| `skip-vanished: true` | not for vanished players |
+
+Commands can have `<player>`, and:
+
+| Rewards | Also |
+| --- | --- |
+| votes and milestones | `<votes>` is the player's votes in all, `<site>` where they voted |
+| `hit` | `<hits>` is how often they hit it so far, `<pinata>` |
+| `last-hit`, `everyone`, `top` | `<hits>`, `<rank>` and `<pinata>` |
+| `once` | `<player>` is who broke it, `<pinata>` |
+
+`%player%` and placeholders of PlaceholderAPI work too. If an inventory is full, items fall on the ground, and only their owner can pick them up.
+
+## Votes
+
+Votes come from any plugin with the event of Votifier, such as NuVotifier. Without one, or with `listen: false`, `/pinota vote <player>` in the console counts one.
+
+Players who are away get their rewards when they come back. `/pinota waiting <player>` shows how many votes wait. Votes are taken off this list before they are paid, so a server that stops in between does not pay them twice.
+
+Votes of the month start at zero in every new month. `/pinota month set`, `add` and `reset` change them.
+
+Some sites send the same vote twice. If the time the site wrote on it is the same, the second one does not count.
+
+## Texts
+
+Everything in `messages.yml` can have colours in [MiniMessage](https://docs.papermc.io/adventure/minimessage/format), `&` codes, hex codes and the colour names of HTML. A text is a line for the chat, or a section with any of these:
+
+```yaml
+vote:
+  thanks:
+    chat: "Thank you!"
+    title: "<gold>Thanks!"
+    subtitle: "for your vote"
+    actionbar: "<green>+1"
+    sound: entity.player.levelup 0.8 1.25    # volume and pitch are optional
+```
+
+Leave a text empty to turn it off.
+
+## Hiding other players
+
+A crowd around a pinata is hard work for some computers. With `/pinatavisibility hide` a player does not see the others while there is a party in their world, and Minecraft also takes them out of their player list for that time. The choice is remembered. `show`, `toggle` and `status` are there too, and `/pinota visibility` is the same.
+
+Whom another plugin hides, such as vanished staff, stays hidden.
+
+## Commands
+
+| Command | What it does | Permission |
+| --- | --- | --- |
+| `/pinota` | what is going on, how far the next party is, your votes | `pinota.use` (everyone) |
+| `/pinota votes [player]`, `/pinota top` | votes of someone, and the most of this month | `pinota.use` |
+| `/pinatavisibility [hide\|show\|toggle\|status]` | hide other players during parties | `pinota.visibility` (everyone) |
+| `/pinota go` | teleport to the pinata | `pinota.go` (operators) |
+| `/pinota start [pinata] [place]` | start a party | `pinota.admin` (operators) |
+| `/pinota stop` | end it, and take away those that wait | `pinota.admin` |
+| `/pinota place add\|remove\|list\|pos1\|pos2` | see [above](#where-pinatas-appear) | `pinota.admin` |
+| `/pinota reward vote [chance]` | add the item in your hand to the rewards for votes | `pinota.admin` |
+| `/pinota reward <pinata> <list> [chance]` | or to `hit`, `last-hit`, `everyone` or `top.1` of a pinata | `pinota.admin` |
+| `/pinota vote <player> [count] [site]` | count votes, for example as a test | `pinota.admin` |
+| `/pinota setvotes <count>` | the votes for the next party | `pinota.admin` |
+| `/pinota month set\|add <player> <count>` | change votes of this month | `pinota.admin` |
+| `/pinota month reset <player\|everyone>` | start the month again | `pinota.admin` |
+| `/pinota waiting <player> [clear]` | votes that wait for someone who is away | `pinota.admin` |
+| `/pinota backup` | copy `votes.db` | `pinota.admin` |
+| `/pinota reload` | read the files again | `pinota.admin` |
+
+`/pinata` is the same as `/pinota`. Hitting a pinata needs `pinota.hit`, which everyone has.
+
+## Placeholders
+
+With PlaceholderAPI:
+
+| Placeholder | What it is |
+| --- | --- |
+| `%pinota_votes%` | the player's votes in all |
+| `%pinota_votes_month%` | their votes this month |
+| `%pinota_votes_month_left_10%` | how many are missing to 10 this month |
+| `%pinota_votes_waiting%` | votes whose rewards wait for them |
+| `%pinota_visibility%` | `hidden` or `visible` |
+| `%pinota_party_votes%`, `%pinota_party_goal%`, `%pinota_party_left%` | votes for the next party, how many it takes, and how many are missing |
+| `%pinota_party_on%` | `true` while there is a party |
+| `%pinota_party_next%` | time until the next party of the schedule |
+| `%pinota_top_1_name%`, `%pinota_top_1_votes%` | the most votes this month, up to number 10 |

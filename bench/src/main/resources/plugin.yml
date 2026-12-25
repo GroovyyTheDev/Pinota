@@ -1,0 +1,10 @@
+name: PinotaBench
+version: '1'
+main: dev.pinota.bench.PinotaBench
+api-version: '1.21.4'
+softdepend: [Pinota]
+commands:
+  pinotabench:
+    description: Measure votes, hits or ticks
+    usage: /<command> votes <player> | hits <player> | ticks <seconds>
+    permission: pinota.bench
