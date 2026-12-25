@@ -25,6 +25,23 @@ llama:
   carpet: rainbow        # rainbow, random, none, or a colour such as light_blue
   chest: false
 
+  # The text above it. false for only the name.
+  hologram:
+    lines:               # also <max>, <bar>, <players>, <top>, <top-hits> and %placeholders%
+      - "<name>"
+      - "<white><b><hits></b> <gray>hits left"
+      - "<gray><time>"
+    height: 0.5          # how far above its head. One of size 2 has twice as much
+    scale: 1             # 2 is twice as big
+    background: none     # none, default, or a colour and how strong it is in percent, such as black 40
+    shadow: true         # behind the letters
+    see-through: false   # visible through walls
+    bright: true         # in the dark too
+    align: center        # center, left or right
+    facing: center       # center turns to everyone, vertical only sideways, fixed never
+    distance: 48         # from how many blocks away it can be seen
+    item: none           # an item that spins above the text, such as cake
+
   # After a hit it may do one of these. The numbers are chances in percent, 0 is never.
   # Each can have more settings: knockback: { chance: 10, radius: 6, strength: 1.1, sound: entity.zombie.attack_wooden_door }
   tricks:
@@ -62,6 +79,7 @@ golden_pig:
   glow: gold
   particles: wax_on 3
   candy: [gold_nugget, golden_carrot]
+  hologram: { item: gold_ingot }
   rewards:
     hit: ["40% gold_ingot", "5% golden_apple"]
     last-hit: ["enchanted_golden_apple"]

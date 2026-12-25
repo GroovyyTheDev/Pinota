@@ -5,6 +5,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -96,6 +97,14 @@ public final class Text {
             case 'e' -> NamedTextColor.YELLOW;
             default -> NamedTextColor.WHITE;
         };
+    }
+
+    /** Of Minecraft, of HTML or such as #ff7aa8. Null if there is no such colour. */
+    public static @Nullable TextColor color(String name) {
+        String lower = name.toLowerCase(Locale.ROOT);
+        TextColor color = NamedTextColor.NAMES.value(lower);
+        if (color == null) color = HtmlColors.get(lower);
+        return color == null ? TextColor.fromHexString(lower) : color;
     }
 
     /** A value of another plugin, which can have a text of a player in it: it keeps its looks, but nothing that clicks. */

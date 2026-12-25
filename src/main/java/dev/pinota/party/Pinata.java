@@ -4,6 +4,7 @@ import dev.pinota.PinotaPlugin;
 import dev.pinota.Read;
 import dev.pinota.Settings;
 import dev.pinota.Text;
+import dev.pinota.TimeText;
 import dev.pinota.reward.Rewards;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import net.kyori.adventure.audience.Audience;
@@ -93,16 +94,22 @@ public final class Pinata {
     private final boolean rainbow;
     /** Whether the colours of its name move. */
     private final boolean flows;
+    /** Null if there is none. The name is above the mob as usual then. */
+    private @Nullable Hologram hologram;
+    /** Mobs with something on them do not teleport. */
+    private volatile boolean teleports;
     private @Nullable ScheduledTask task;
     private @Nullable Chunk loaded;
     private volatile Location seen;
     private int hits;
+    private @Nullable Hitter best;
     private long lastSound = System.nanoTime() - SOUND_NANOS;
     private int age;
     private int bigAgain;
+    private double size;
     private boolean landed;
     /** Whether it was hit since the bar was sent. */
-    private boolean barIsOld;
+    private boolean barIsOld = true;
     private final AtomicInteger sweets = new AtomicInteger();
     private boolean over;
 
@@ -118,6 +125,7 @@ public final class Pinata {
         rainbow = type.look().glow().equals("rainbow");
         flows = type.name().contains("<phase>");
         team = glows() ? makeTeam() : null;
+        hologram = type.hologram() == null ? null : new Hologram(plugin, mob, type.hologram());
     }
 
     /** Only for the thread that owns the location. Null if the server does not let the mob be there. */
@@ -138,9 +146,10 @@ public final class Pinata {
 
     private void dress() {
         Bukkit.getMobGoals().removeAllGoals(mob);
+        if (type.movement().speed() == 0) mob.setAware(false); // frogs and some others walk around without goals too
         mob.setRemoveWhenFarAway(false);
         mob.setCanPickupItems(false);
-        mob.setCustomNameVisible(true);
+        mob.setCustomNameVisible(hologram == null);
         mob.setGlowing(glows());
         if (mob instanceof Ageable ageable) ageable.setAdult();
         size(type.size());
@@ -224,8 +233,16 @@ public final class Pinata {
         }
         int animation = plugin.settings().animation;
         if (animation > 0 && age % roundUp(animation) == 0) look();
-        else if (barIsOld) updateBar(name());
-        if (age % BAR_TICKS == 0) showBar();
+        else if (barIsOld) updateTexts();
+        if (age % BAR_TICKS == 0) {
+            showBar();
+            if (hologram != null && hologram.ticks()) hologram.write(state(name()));
+        }
+        if (hologram != null && !teleports && !hologram.keep(age, size)) {
+            hologram = null;
+            mob.setCustomNameVisible(true);
+            updateTexts();
+        }
         particles();
         if (age % roundUp(type.movement().every()) == 0) {
             keepLoaded();
@@ -240,20 +257,24 @@ public final class Pinata {
     /** One step of the colours. */
     private void look() {
         int step = age / Math.max(STEP, roundUp(plugin.settings().animation));
-        if (flows || mob.customName() == null || barIsOld) {
-            Component name = name();
-            mob.customName(name);
-            updateBar(name);
-        }
+        if (flows || barIsOld) updateTexts();
         if (plugin.settings().barColor == null) bar.color(BARS[step / 2 % BARS.length]);
         if (team != null && rainbow) team.color(RAINBOW.get(step % RAINBOW.size()));
         if (mob instanceof Llama llama && type.look().carpet().equals("rainbow")) carpet(llama, CARPETS[step % CARPETS.length]);
     }
 
-    private void updateBar(Component name) {
+    private void updateTexts() {
+        Component name = name();
+        if (hologram == null) mob.customName(name);
+        else hologram.write(state(name));
         bar.name(plugin.messages().component("party.bar", "pinata", name, "hits", left()));
         bar.progress(Math.clamp((float) left() / needed, 0, 1));
         barIsOld = false;
+    }
+
+    private Hologram.State state(Component name) {
+        String time = type.seconds() == 0 ? null : TimeText.clock(Math.max(0, type.seconds() - age / 20));
+        return new Hologram.State(name, left(), needed, time, hitters.size(), best == null ? null : best.player.getName(), best == null ? 0 : best.hits);
     }
 
     /** To those who should see it. They come and go. */
@@ -296,7 +317,7 @@ public final class Pinata {
         }
         boolean fell = here.getY() < (landed ? home.getY() - TOO_LOW : here.getWorld().getMinHeight());
         if (mob.isInWater() || mob.isInLava() || fell || Math.hypot(x, z) > how.range() + 8) {
-            mob.teleportAsync(home);
+            teleport(home);
             return;
         }
         if (how.speed() == 0) return;
@@ -313,6 +334,12 @@ public final class Pinata {
             Location target = spot(here, angle + (random().nextDouble() - 0.5) * (1 + i), 6 + random().nextInt(5));
             if (target != null && mob.getPathfinder().moveTo(target, nearest == null ? how.speed() * 0.6 : how.speed())) return;
         }
+    }
+
+    private void teleport(Location to) {
+        teleports = true;
+        if (hologram != null) hologram.remove();
+        mob.teleportAsync(to).whenComplete((done, problem) -> teleports = false);
     }
 
     private boolean isScary(Player player) {
@@ -333,6 +360,7 @@ public final class Pinata {
     }
 
     private void size(double size) {
+        this.size = size;
         AttributeInstance scale = mob.getAttribute(Attribute.SCALE);
         if (scale != null) scale.setBaseValue(size);
     }
@@ -365,6 +393,7 @@ public final class Pinata {
         hitter.last = now;
         hitter.hits++;
         hits++;
+        if (best == null || hitter.hits > best.hits) best = hitter;
 
         if (now - lastSound >= SOUND_NANOS) {
             lastSound = now;
@@ -439,7 +468,7 @@ public final class Pinata {
                 Location to = spot(here, random().nextDouble(Math.PI * 2), (0.4 + random().nextDouble() * 0.6) * how.radius());
                 if (to == null) return false;
                 mob.getWorld().spawnParticle(Particle.PORTAL, middle(), 60, 0.5, 0.8, 0.5, 0.5);
-                mob.teleportAsync(to);
+                teleport(to);
             }
             case KNOCKBACK -> {
                 for (Player player : here.getNearbyPlayers(how.radius(), this::isScary)) {
@@ -534,6 +563,7 @@ public final class Pinata {
     private void vanish() {
         if (over) return;
         cleanUp();
+        if (hologram != null) hologram.remove();
         vanished();
     }
 
@@ -546,6 +576,7 @@ public final class Pinata {
     void remove() {
         if (over) return;
         cleanUp();
+        if (hologram != null) hologram.remove();
         mob.remove();
     }
 
@@ -554,7 +585,7 @@ public final class Pinata {
         mob.getScheduler().execute(plugin, this::remove, null, 1);
     }
 
-    /** Takes away everything but the mob. */
+    /** Takes away everything but the mob and what is on it. */
     void cleanUp() {
         over = true;
         if (task != null) task.cancel();

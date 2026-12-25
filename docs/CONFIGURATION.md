@@ -57,6 +57,57 @@ If there are several, each party picks one by its `weight`: one with 10 comes te
 
 A name can have `<phase>` in a gradient, which makes the colours flow: `<gradient:red:gold:red:<phase>>`.
 
+### The text above it
+
+`hologram` is the text above a pinata. It rides on it, so it follows every step without being sent again, and it is only updated when something in it changes.
+
+```yaml
+frog:
+  mob: frog
+  name: "<gradient:#66ff83:#52d3ff:#66ff83:<phase>><b>JUMPY FROG"
+  size: 2.5
+  hologram:
+    lines:
+      - "<name>"
+      - "<bar:24:|>"
+      - "<hotpink><top></hotpink> <gray>leads with <white><top-hits>"
+      - "<gray><hits>/<max>  •  <time>"
+    scale: 1.3
+    background: black 45
+    item: cake
+```
+
+![The frog with this text, and a cake above it](hologram.png)
+
+A line can have colours like all other texts, and these:
+
+| In a line | What it is |
+| --- | --- |
+| `<name>` | the name of the pinata, with its moving colours |
+| `<hits>`, `<max>` | the hits that are left, and how many there were |
+| `<bar>` | a bar of the hits that are left, from green to red |
+| `<bar:30:█:gold:gray>` | the same with a length, a symbol, a colour, and a colour for what is gone. All of them are optional |
+| `<time>` | how long it stays, such as 4:12. Without a time limit the line is left out |
+| `<players>` | how many players have hit it |
+| `<top>`, `<top-hits>` | who has the most hits. Until the first hit the line is left out |
+| `%server_online%` | placeholders of PlaceholderAPI that are not about a player. They are updated every second |
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| `height` | how far above its head it is, in blocks. A pinata of size 2 has twice as much | 0.5 |
+| `scale` | 2 is twice as big | 1 |
+| `background` | `none`, `default` for the one Minecraft has behind names, or a colour and how strong it is in percent, such as `black 40` | none |
+| `shadow` | a shadow behind the letters | true |
+| `see-through` | visible through walls | false |
+| `bright` | bright in the dark too | true |
+| `align` | `center`, `left` or `right` | center |
+| `facing` | `center` turns to everyone who looks, `vertical` only turns sideways, `horizontal` only up and down, `fixed` never turns | center |
+| `distance` | from how many blocks away it can be seen. The server has a limit too, `entity-tracking-range` in `spigot.yml` | 48 |
+| `width` | lines longer than this many pixels are broken | 1000 |
+| `item` | an item that spins above the text | none |
+
+If you only want other lines, a list is enough: `hologram: ["<name>", "<bar>"]`. With `hologram: false` a pinata only has its name.
+
 On peaceful worlds the server takes monsters away, so a slime or a creeper needs another difficulty there.
 
 ### Tricks

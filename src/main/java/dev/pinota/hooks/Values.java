@@ -3,6 +3,7 @@ package dev.pinota.hooks;
 import me.clip.placeholderapi.PlaceholderAPI;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
@@ -16,8 +17,11 @@ public final class Values {
     private Values() {
     }
 
-    /** @param change what to do with a value before it goes into the text */
-    public static String fill(Player player, String text, UnaryOperator<String> change) {
+    /**
+     * @param player null for values that are not about a player
+     * @param change what to do with a value before it goes into the text
+     */
+    public static String fill(@Nullable Player player, String text, UnaryOperator<String> change) {
         if (text.indexOf('%') < 0 || !Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) return text;
         return PLACEHOLDER.matcher(text).replaceAll(match -> {
             String value = PlaceholderAPI.setPlaceholders(player, match.group());

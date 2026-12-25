@@ -24,7 +24,7 @@ import java.util.Map;
 
 /** A pinata of pinatas.yml. */
 public record PinataType(String id, EntityType mob, String name, double size, double weight, Hits hits, int seconds, Movement movement,
-                         Look look, Map<Trick, Trick.How> tricks, Prizes prizes) {
+                         Look look, @Nullable Hologram.Style hologram, Map<Trick, Trick.How> tricks, Prizes prizes) {
 
     /** How many hits it takes. A maximum of 0 is none. */
     public record Hits(int base, int perPlayer, int max) {
@@ -72,7 +72,7 @@ public record PinataType(String id, EntityType mob, String name, double size, do
                 Math.max(0, file.getInt("seconds", 300)),
                 new Movement(Math.clamp(file.getDouble("speed", 1.4), 0, 5), Math.clamp(file.getDouble("range", 20), 1, 100),
                         Math.clamp(file.getDouble("shy", 8), 0, 64), Math.clamp(file.getInt("move-every", 15), 5, 1200)),
-                readLook(id, file, problems), readTricks(id, file.getConfigurationSection("tricks"), problems), readPrizes(id, file, problems));
+                readLook(id, file, problems), Hologram.read(id, file, problems), readTricks(id, file.getConfigurationSection("tricks"), problems), readPrizes(id, file, problems));
     }
 
     private static Look readLook(String id, ConfigurationSection file, List<String> problems) {
