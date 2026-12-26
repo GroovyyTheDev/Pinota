@@ -9,9 +9,9 @@ Pinota has four files in `plugins/Pinota`:
 | `messages.yml` | every text, title and sound |
 | `places.yml` | where pinatas appear. `/pinota place` writes it |
 
-After a change, use `/pinota reload`. A mistake is named in the console, and when a file cannot be read at all, everything stays as it was. A setting that is not in a file has its default, so you can delete what you do not need.
+After a change, use `/pinota reload`. The console names every setting that is not there or makes no sense, and `/pinota reload` says how many there are. When a file cannot be read at all, everything stays as it was. If that happens while the server starts, votes still count, and their rewards wait until the file is fixed and read again. A setting that is not in a file has its default, so you can delete what you do not need.
 
-Votes are in `votes.db`. Do not edit it while the server runs. A copy for each of the last 7 days is in `backups`, and `/pinota backup` makes one right away. To go back to one, stop the server, delete `votes.db`, `votes.db-wal` and `votes.db-shm`, and put the copy there as `votes.db`.
+Votes are in `votes.db`. Do not edit it while the server runs. A copy for each of the last 7 days is in `backups`, and `/pinota backup` makes one right away, of which the last 7 stay too. To go back to one, stop the server, delete `votes.db`, `votes.db-wal` and `votes.db-shm`, and put the copy there as `votes.db`.
 
 ## When a party starts
 
@@ -35,7 +35,7 @@ Without any place they appear around the spot where the first world spawns. To c
 | --- | --- |
 | `/pinota place add arena 0` | exactly here |
 | `/pinota place add arena 20` | somewhere in 20 blocks around here |
-| `/pinota place add hall box` | on the ground between the corners of `/pinota place pos1` and `pos2` |
+| `/pinota place add hall box` | on the lowest ground between the corners of `/pinota place pos1` and `pos2` |
 | `/pinota place add sky air` | between them at any height, and then it falls down |
 
 Each party takes one of all places at random. To use only some, name them in `party.places`. `/pinota start llama arena` takes that place no matter what.
@@ -54,6 +54,8 @@ frog:
 ```
 
 If there are several, each party picks one by its `weight`: one with 10 comes ten times as often as one with 1. With 0 it only comes when you name it in `/pinota start`.
+
+On peaceful worlds the server takes monsters away, so a slime or a creeper needs another difficulty there.
 
 A name can have `<phase>` in a gradient, which makes the colours flow: `<gradient:red:gold:red:<phase>>`.
 
@@ -107,8 +109,6 @@ A line can have colours like all other texts, and these:
 | `item` | an item that spins above the text | none |
 
 If you only want other lines, a list is enough: `hologram: ["<name>", "<bar>"]`. With `hologram: false` a pinata only has its name.
-
-On peaceful worlds the server takes monsters away, so a slime or a creeper needs another difficulty there.
 
 ### Tricks
 
@@ -173,17 +173,23 @@ Commands can have `<player>`, and:
 | `last-hit`, `everyone`, `top` | `<hits>`, `<rank>` and `<pinata>` |
 | `once` | `<player>` is who broke it, `<pinata>` |
 
-`%player%` and placeholders of PlaceholderAPI work too. If an inventory is full, items fall on the ground, and only their owner can pick them up.
+`%player%` and placeholders of PlaceholderAPI work too. If an inventory is full, items fall on the ground, and only their owner can pick them up. Many commands at once are spread over a few ticks.
 
 ## Votes
 
 Votes come from any plugin with the event of Votifier, such as NuVotifier. Without one, or with `listen: false`, `/pinota vote <player>` in the console counts one.
 
-Players who are away get their rewards when they come back. `/pinota waiting <player>` shows how many votes wait. Votes are taken off this list before they are paid, so a server that stops in between does not pay them twice.
+Players who are away get their rewards when they come back. `/pinota waiting <player>` shows how many votes wait. They are only paid once it is saved that they no longer wait, so nobody gets them twice.
 
 Votes of the month start at zero in every new month. `/pinota month set`, `add` and `reset` change them.
 
+Sites only send names, so votes belong to a name. Someone who changes theirs starts at zero.
+
 Some sites send the same vote twice. If the time the site wrote on it is the same, the second one does not count.
+
+## Hits
+
+Hits by hand, with arrows and with everything that can be thrown count, but none by hand through a wall. With `hit.items`, a thrown item counts as itself, so add `snowball` if snowballs are fine.
 
 ## Texts
 

@@ -1,9 +1,13 @@
 package dev.pinota.party;
 
-import org.bukkit.configuration.ConfigurationSection;
+import dev.pinota.Reader;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.EnumMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Stream;
 
 /** What a pinata may do after a hit. */
 public enum Trick {
@@ -27,7 +31,7 @@ public enum Trick {
         this.standard = standard;
     }
 
-    static @Nullable Trick byName(String name) {
+    private static @Nullable Trick byName(String name) {
         for (Trick trick : values()) {
             if (trick.key().equalsIgnoreCase(name)) return trick;
         }
@@ -38,12 +42,25 @@ public enum Trick {
         return name().toLowerCase(Locale.ROOT);
     }
 
+    static Map<Trick, How> readAll(Reader pinata) {
+        Map<Trick, How> tricks = new EnumMap<>(Trick.class);
+        Reader file = pinata.below("tricks");
+        if (file == null) return tricks;
+        for (String name : file.keys()) {
+            Trick trick = byName(name);
+            if (trick == null) file.problem(name, "there is no such trick. There are " + String.join(", ", Stream.of(values()).map(Trick::key).toList()));
+            else tricks.put(trick, trick.read(file, name));
+        }
+        return tricks;
+    }
+
     /** Either just the chance, or a section with more. */
-    How read(ConfigurationSection tricks, String name) {
-        ConfigurationSection file = tricks.getConfigurationSection(name);
-        if (file == null) return new How(tricks.getDouble(name), standard.radius, standard.strength, standard.seconds, standard.sound);
-        return new How(file.getDouble("chance", 10), Math.clamp(file.getDouble("radius", standard.radius), 0, 100),
-                Math.clamp(file.getDouble("strength", standard.strength), 0, 10), Math.clamp(file.getDouble("seconds", standard.seconds), 0, 600),
-                file.getString("sound", standard.sound));
+    private How read(Reader tricks, String name) {
+        Reader file = tricks.below(name);
+        if (file == null) return new How(tricks.number(name, 0, 0, 100), standard.radius, standard.strength, standard.seconds, standard.sound);
+        file.onlyKnows(List.of("chance", "radius", "strength", "seconds", "sound"));
+        return new How(file.number("chance", 10, 0, 100), file.number("radius", standard.radius, 0, 100),
+                file.number("strength", standard.strength, 0, 10), file.number("seconds", standard.seconds, 0, 600),
+                file.sound("sound", standard.sound));
     }
 }

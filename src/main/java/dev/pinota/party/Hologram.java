@@ -2,6 +2,7 @@ package dev.pinota.party;
 
 import dev.pinota.PinotaPlugin;
 import dev.pinota.Read;
+import dev.pinota.Reader;
 import dev.pinota.Text;
 import dev.pinota.hooks.Values;
 import net.kyori.adventure.text.Component;
@@ -30,7 +31,6 @@ import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Text above a pinata, and an item if there is one. They ride on it, so the game moves them along without a packet, and
@@ -215,54 +215,45 @@ public final class Hologram {
         return Component.text(symbol.repeat(there), full).append(Component.text(symbol.repeat(length - there), gone == null ? NamedTextColor.DARK_GRAY : gone));
     }
 
-    /** {@code hologram} of a pinata: false, its lines, or a section with all of it. */
-    static @Nullable Style read(String id, ConfigurationSection pinata, List<String> problems) {
-        Object written = pinata.get("hologram");
-        if (written != null && Read.isOff(written.toString())) return null;
-        String path = id + ".hologram.";
-        ConfigurationSection file = pinata.getConfigurationSection("hologram");
+    /**
+     * {@code hologram} of a pinata: false, its lines, or a section with all of it.
+     *
+     * @param known all settings that there are
+     */
+    static @Nullable Style read(Reader pinata, @Nullable ConfigurationSection known) {
+        Object written = pinata.value("hologram");
+        Reader file = pinata.below("hologram");
+        List<String> lines;
         if (file == null) {
-            file = new MemoryConfiguration();
-            file.set("lines", written);
+            if (written != null && Read.isOff(written.toString())) return null;
+            lines = written == null || written.equals(true) ? LINES : pinata.texts("hologram");
+            file = new Reader(new MemoryConfiguration(), "", new ArrayList<>());
+        } else {
+            file.onlyKnows(known);
+            lines = file.value("lines") == null ? LINES : file.texts("lines");
         }
-        List<String> lines = file.isString("lines") ? List.of(file.getString("lines", "")) : file.isList("lines") ? file.getStringList("lines") : LINES;
 
-        String itemName = file.getString("item", "none");
-        Material item = Read.isOff(itemName) ? null : Material.matchMaterial(itemName);
-        if (item != null && (!item.isItem() || item.isAir())) item = null;
-        if (item == null && !Read.isOff(itemName)) problems.add(path + "item: there is no item called '" + itemName + "'");
+        String itemName = file.text("item", "none");
+        Material item = Read.isOff(itemName) ? null : file.item("item", itemName);
         if (lines.isEmpty() && item == null) return null;
-
-        return new Style(lines, Math.clamp(file.getDouble("height", 0.5), -20, 20), Math.clamp(file.getDouble("scale", 1), 0.05, 20),
-                background(file.getString("background", "none"), path, problems), file.getBoolean("shadow", true), file.getBoolean("see-through"),
-                file.getBoolean("bright", true), choose(TextDisplay.TextAlignment.class, file.getString("align", "center"), path + "align", problems),
-                choose(Display.Billboard.class, file.getString("facing", "center"), path + "facing", problems),
-                Math.clamp(file.getDouble("distance", 48), 1, 512), Math.max(1, file.getInt("width", 1000)), item);
+        return new Style(lines, file.number("height", 0.5, -20, 20), file.number("scale", 1, 0.05, 20), background(file),
+                file.flag("shadow", true), file.flag("see-through", false), file.flag("bright", true),
+                file.choice("align", TextDisplay.TextAlignment.CENTER), file.choice("facing", Display.Billboard.CENTER),
+                file.number("distance", 48, 1, 512), file.whole("width", 1000, 1), item);
     }
 
     /** A colour with how much of it there is in percent, such as {@code black 40}. */
-    private static @Nullable Color background(String written, String path, List<String> problems) {
+    private static @Nullable Color background(Reader file) {
+        String written = file.text("background", "none");
         if (Read.isOff(written)) return NOTHING;
         if (written.equalsIgnoreCase("default")) return null;
-        String[] parts = written.trim().split("\\s+");
+        String[] parts = written.split("\\s+");
         TextColor color = Text.color(parts[0]);
         if (color == null || parts.length > 1 && !parts[1].matches("\\d{1,3}%?")) {
-            problems.add(path + "background can be none, default or a colour such as \"black 40\", not '" + written + "'");
+            file.problem("background", "it can be none, default or a colour such as \"black 40\", and not '" + written + "'");
             return NOTHING;
         }
         int percent = parts.length > 1 ? Math.min(100, Integer.parseInt(parts[1].replace("%", ""))) : 100;
         return Color.fromARGB(percent * 255 / 100, color.red(), color.green(), color.blue());
-    }
-
-    /** One of the names, or center. */
-    private static <T extends Enum<T>> T choose(Class<T> type, String written, String path, List<String> problems) {
-        try {
-            return Enum.valueOf(type, written.toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException e) {
-            List<String> names = new ArrayList<>();
-            for (T one : type.getEnumConstants()) names.add(one.name().toLowerCase(Locale.ROOT));
-            problems.add(path + " can be " + String.join(", ", names) + ", not '" + written + "'");
-            return Enum.valueOf(type, "CENTER");
-        }
     }
 }

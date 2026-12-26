@@ -39,7 +39,7 @@ public record Schedule(List<Entry> entries) {
                 entries.add(new Entry(day == null || day.equals("daily") ? null : day(day),
                         LocalTime.of(Integer.parseInt(parts.group(2)), Integer.parseInt(parts.group(3)))));
             } catch (DateTimeException e) {
-                problems.add("party.schedule: '" + line + "' is not a time. Write it like \"sat 18:00\" or \"daily 20:30\"");
+                problems.add("config.yml: party.schedule: '" + line + "' is not a time. Write it like \"sat 18:00\" or \"daily 20:30\"");
             }
         }
         return new Schedule(List.copyOf(entries));

@@ -41,6 +41,12 @@ public final class Placeholders extends PlaceholderExpansion {
         return plugin.getPluginMeta().getVersion();
     }
 
+    /** So it goes away together with this plugin. */
+    @Override
+    public @NotNull String getRequiredPlugin() {
+        return plugin.getName();
+    }
+
     @Override
     public boolean persist() {
         return true;
@@ -52,7 +58,7 @@ public final class Placeholders extends PlaceholderExpansion {
         switch (request) {
             case "party_votes": return String.valueOf(plugin.votes().counter());
             case "party_goal": return String.valueOf(goal);
-            case "party_left": return String.valueOf(goal == 0 ? 0 : goal - plugin.votes().counter());
+            case "party_left": return String.valueOf(goal == 0 ? 0 : Math.max(0, goal - plugin.votes().counter()));
             case "party_on": return String.valueOf(plugin.party().isOn());
             case "party_next":
                 ZonedDateTime next = plugin.party().next();
@@ -65,13 +71,13 @@ public final class Placeholders extends PlaceholderExpansion {
             int rank = Integer.parseInt(top.group(1));
             if (rank < 1 || rank > best.size()) return "-";
             Voter voter = best.get(rank - 1);
-            return top.group(2).equals("name") ? voter.name() : String.valueOf(voter.in(plugin.votes().month()));
+            return top.group(2).equals("name") ? voter.name() : String.valueOf(voter.votesIn(plugin.votes().month()));
         }
 
         String name = player == null ? null : player.getName();
         if (name == null) return "";
         Voter voter = plugin.votes().find(name);
-        int month = voter == null ? 0 : voter.in(plugin.votes().month());
+        int month = voter == null ? 0 : voter.votesIn(plugin.votes().month());
         Matcher missing = MISSING.matcher(request);
         if (missing.matches()) return String.valueOf(Math.max(0, Integer.parseInt(missing.group(1)) - month));
         return switch (request) {

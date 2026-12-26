@@ -4,10 +4,10 @@ import dev.pinota.PinotaPlugin;
 import dev.pinota.hooks.Values;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
-import org.bukkit.command.CommandException;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
@@ -23,6 +23,7 @@ import java.util.regex.Pattern;
 public record Prize(String command, @Nullable ItemStack item) {
 
     private static final Pattern AMOUNT = Pattern.compile("(.+?)\\s+(\\d{1,5})", Pattern.DOTALL);
+    private static final Pattern NUMBER_FIRST = Pattern.compile("(\\d+)\\s+([a-z:_]+)");
 
     /** @throws IllegalArgumentException with what is wrong */
     static Prize read(String text) {
@@ -32,7 +33,12 @@ public record Prize(String command, @Nullable ItemStack item) {
         String name = amount.matches() ? amount.group(1) : what;
         int count = amount.matches() ? Integer.parseInt(amount.group(2)) : 1;
         ItemStack made = count < 1 ? null : item(name);
-        if (made == null) throw new IllegalArgumentException("'" + text + "' is not an item. A command starts with a /");
+        if (made == null) {
+            Matcher wrong = NUMBER_FIRST.matcher(what);
+            throw new IllegalArgumentException("'" + text + "' is not an item. " + (wrong.matches()
+                    ? "Is it \"" + wrong.group(1) + "% " + wrong.group(2) + "\" for a chance, or \"" + wrong.group(2) + " " + wrong.group(1) + "\" for an amount?"
+                    : "A command starts with a /"));
+        }
         made.setAmount(count);
         return new Prize("", made);
     }
@@ -58,13 +64,14 @@ public record Prize(String command, @Nullable ItemStack item) {
                 + (item.getAmount() == 1 ? "" : " " + item.getAmount());
     }
 
-    /** Call it on any thread. */
+    /** From any thread. */
     void give(PinotaPlugin plugin, Player player, Object... values) {
-        if (item == null) run(plugin, Values.fill(player, command, value -> value), values);
-        else player.getScheduler().execute(plugin, () -> hand(player, item), null, 1);
+        if (item == null) run(plugin, player, values);
+        else if (Bukkit.isOwnedByCurrentRegion(player)) hand(plugin, player); // now, because in the next tick they may have left
+        else player.getScheduler().execute(plugin, () -> hand(plugin, player), null, 1);
     }
 
-    private static void hand(Player player, ItemStack item) {
+    private void hand(PinotaPlugin plugin, Player player) {
         ItemStack left = item.clone();
         // stacks that are bigger than the item allows are split
         while (left.getAmount() > 0) {
@@ -73,24 +80,20 @@ public record Prize(String command, @Nullable ItemStack item) {
             for (ItemStack tooMuch : player.getInventory().addItem(part).values()) {
                 Item dropped = player.getWorld().dropItem(player.getLocation(), tooMuch);
                 dropped.setOwner(player.getUniqueId());
+                dropped.setCanMobPickup(false);
+                dropped.getPersistentDataContainer().set(plugin.key(), PersistentDataType.STRING, "reward"); // no hopper takes it
             }
         }
     }
 
-    /** Runs a command of the console. */
-    static void run(PinotaPlugin plugin, String command, Object... values) {
-        String filled = command;
+    /** Does nothing if it is an item. */
+    void run(PinotaPlugin plugin, Player player, Object... values) {
+        if (item != null) return;
+        String filled = Values.fill(player, command, value -> value);
         for (int i = 0; i + 1 < values.length; i += 2) {
             String value = String.valueOf(values[i + 1]);
             filled = filled.replace("<" + values[i] + ">", value).replace("%" + values[i] + "%", value);
         }
-        String ready = filled;
-        Bukkit.getGlobalRegionScheduler().execute(plugin, () -> {
-            try {
-                if (!Bukkit.dispatchCommand(Bukkit.getConsoleSender(), ready)) plugin.getLogger().warning("There is no command '" + ready + "'.");
-            } catch (CommandException e) {
-                plugin.getLogger().warning("'" + ready + "' does not work: " + e.getMessage());
-            }
-        });
+        plugin.commands().add(filled);
     }
 }

@@ -1,12 +1,15 @@
 package dev.pinota.party;
 
 import dev.pinota.PinotaPlugin;
+import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
+import org.bukkit.entity.ThrowableProjectile;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -16,15 +19,19 @@ import org.bukkit.event.entity.EntityCombustEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.EntityMountEvent;
+import org.bukkit.event.entity.EntityPortalEvent;
 import org.bukkit.event.entity.EntityTargetEvent;
 import org.bukkit.event.entity.EntityTransformEvent;
 import org.bukkit.event.entity.ItemMergeEvent;
+import org.bukkit.event.entity.PigZapEvent;
 import org.bukkit.event.entity.PlayerLeashEntityEvent;
 import org.bukkit.event.inventory.InventoryPickupItemEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.jetbrains.annotations.Nullable;
 
 /** Turns hits into hits on the pinata, and keeps everything else away from it. */
 public final class PartyListener implements Listener {
@@ -57,14 +64,31 @@ public final class PartyListener implements Listener {
         Pinata pinata = plugin.party().find(event.getEntity().getUniqueId());
         if (pinata == null || !(event instanceof EntityDamageByEntityEvent by)) return;
         if (by.getDamager() instanceof Player player) {
-            pinata.hit(player, player.getInventory().getItemInMainHand().getType());
+            hitByHand(pinata, player);
         } else if (by.getDamager() instanceof Projectile projectile && projectile.getShooter() instanceof Player player) {
             pinata.hit(player, weapon(projectile, player));
         }
     }
 
-    private static Material weapon(Projectile projectile, Player player) {
+    /**
+     * A hit counts here, before the game works out the damage. Otherwise the game would take it for a hit without any, and
+     * send its sound to everyone around, and on some versions the whole inventory to the player.
+     */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onAttack(PrePlayerAttackEntityEvent event) {
+        Pinata pinata = isOurs(event.getAttacked()) ? plugin.party().find(event.getAttacked().getUniqueId()) : null;
+        if (pinata == null) return;
+        event.setCancelled(true);
+        if (event.willAttack()) hitByHand(pinata, event.getPlayer());
+    }
+
+    private static void hitByHand(Pinata pinata, Player player) {
+        if (pinata.isSeenBy(player)) pinata.hit(player, player.getInventory().getItemInMainHand().getType());
+    }
+
+    private static @Nullable Material weapon(Projectile projectile, Player player) {
         if (projectile instanceof AbstractArrow arrow && arrow.getWeapon() != null) return arrow.getWeapon().getType();
+        if (projectile instanceof ThrowableProjectile thrown) return thrown.getItem().getType();
         // on Folia the player can be too far away to look
         return Bukkit.isOwnedByCurrentRegion(player) ? player.getInventory().getItemInMainHand().getType() : null;
     }
@@ -98,6 +122,23 @@ public final class PartyListener implements Listener {
         protect(event.getEntity(), event);
     }
 
+    /** Lightning. The game has an event of its own for pigs. */
+    @EventHandler
+    public void onPigZap(PigZapEvent event) {
+        protect(event.getEntity(), event);
+    }
+
+    /** In a boat it could be taken away. */
+    @EventHandler
+    public void onMount(EntityMountEvent event) {
+        if (event.getEntity() instanceof Mob) protect(event.getEntity(), event); // a hologram may ride
+    }
+
+    @EventHandler
+    public void onPortal(EntityPortalEvent event) {
+        protect(event.getEntity(), event);
+    }
+
     /** No riding, trading or shearing. */
     @EventHandler(priority = EventPriority.LOWEST)
     public void onInteract(PlayerInteractEntityEvent event) {
@@ -124,7 +165,7 @@ public final class PartyListener implements Listener {
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
         plugin.hidden().join(player);
-        player.getScheduler().runDelayed(plugin, task -> plugin.votes().payWaiting(player), null, PAY_TICKS);
+        player.getScheduler().execute(plugin, () -> plugin.votes().payWaiting(player), null, PAY_TICKS);
     }
 
     @EventHandler
@@ -135,5 +176,6 @@ public final class PartyListener implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         plugin.hidden().quit(event.getPlayer());
+        plugin.party().quit(event.getPlayer());
     }
 }

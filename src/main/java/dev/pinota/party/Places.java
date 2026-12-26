@@ -1,18 +1,17 @@
 package dev.pinota.party;
 
 import dev.pinota.PinotaPlugin;
+import dev.pinota.Reader;
 import org.bukkit.Bukkit;
 import org.bukkit.HeightMap;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
-import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -51,6 +50,18 @@ public final class Places {
             return middle.add(Math.cos(angle) * distance, 0, Math.sin(angle) * distance);
         }
 
+        /**
+         * A spot to stand on, and in a box never above or below it. Only for the thread that owns the location. Null if
+         * there is none.
+         */
+        @Nullable Location ground(Location near) {
+            if (to == null || to.getY() - at.getY() < FLAT) return Places.ground(near);
+            for (int y = at.getBlockY(); y <= to.getBlockY(); y++) {
+                if (isSafe(near.getWorld(), near.getBlockX(), y, near.getBlockZ())) return new Location(near.getWorld(), near.getBlockX() + 0.5, y, near.getBlockZ() + 0.5);
+            }
+            return null;
+        }
+
         /** For lists, such as "arena (5 blocks around 10 64 -20 in world)". */
         public String describe() {
             String spot = at.getBlockX() + " " + at.getBlockY() + " " + at.getBlockZ();
@@ -59,9 +70,13 @@ public final class Places {
         }
     }
 
+    public static final int MOST_RADIUS = 200;
     private static final int SPAWN_RADIUS = 10;
     /** How far up and down to look for ground before it is the highest block. */
     private static final int HEIGHT = 12;
+
+    /** The corners of a box that is lower than this are meant as an area, and not as its floor and its roof. */
+    private static final int FLAT = 4;
 
     private final PinotaPlugin plugin;
     private volatile Map<String, Place> places = Map.of();
@@ -72,26 +87,50 @@ public final class Places {
 
     public void use(YamlConfiguration file, List<String> problems) {
         Map<String, Place> read = new TreeMap<>();
+        Reader all = new Reader(file, "places.yml: ", problems);
         for (String name : file.getKeys(false)) {
-            ConfigurationSection place = file.getConfigurationSection(name);
-            Vector at = place == null ? null : vector(place, "at");
-            if (place == null || at == null || place.getString("world") == null) {
-                problems.add("places.yml: " + name + " needs a world, and at with x, y and z such as \"10 64 -20\"");
+            Reader place = all.below(name);
+            if (place == null) {
+                all.problem(name, "it needs a world and a spot, such as { world: world, at: \"10 64 -20\" }");
                 continue;
             }
+            place.onlyKnows(List.of("world", "at", "radius", "to", "in-air"));
+            String world = place.text("world", "");
+            if (world.isEmpty()) place.problem("world", "it is missing");
+            Vector at = vector(place, "at");
+            Vector to = place.value("to") == null ? null : vector(place, "to");
+            if (world.isEmpty() || at == null || to == null && place.value("to") != null) continue;
             String id = name.toLowerCase(Locale.ROOT);
-            read.put(id, new Place(id, place.getString("world", ""), at, Math.clamp(place.getInt("radius"), 0, 200), vector(place, "to"), place.getBoolean("in-air")));
+            read.put(id, new Place(id, world, to == null ? at : Vector.getMinimum(at, to), place.whole("radius", 0, 0, MOST_RADIUS),
+                    to == null ? null : Vector.getMaximum(at, to), place.flag("in-air", false)));
         }
         places = read;
     }
 
-    private static @Nullable Vector vector(ConfigurationSection place, String key) {
-        String[] parts = place.getString(key, "").trim().split("[\\s,]+");
+    private static @Nullable Vector vector(Reader place, String key) {
+        String[] parts = place.text(key, "").split("[\\s,]+");
         try {
-            return parts.length != 3 ? null : new Vector(Double.parseDouble(parts[0]), Double.parseDouble(parts[1]), Double.parseDouble(parts[2]));
+            if (parts.length == 3) return new Vector(Double.parseDouble(parts[0]), Double.parseDouble(parts[1]), Double.parseDouble(parts[2]));
         } catch (NumberFormatException e) {
-            return null;
+            // the same as too few of them
         }
+        place.problem(key, "it needs x, y and z, such as \"10 64 -20\"");
+        return null;
+    }
+
+    /** Names in the settings that fit no place, and worlds that are not there. */
+    public List<String> missing() {
+        List<String> missing = new ArrayList<>();
+        for (Place place : places.values()) {
+            if (Bukkit.getWorld(place.world) == null) missing.add("places.yml: " + place.name + ".world: there is no world '" + place.world + "' at the moment");
+        }
+        for (String name : plugin.settings().places) {
+            if (places.containsKey(name)) continue;
+            missing.add("config.yml: party.places: there is no place '" + name + "'. " + (places.isEmpty() ? "/pinota place add makes one" : "There are " + String.join(", ", places.keySet())));
+        }
+        String world = plugin.settings().hideOnlyIn;
+        if (!world.isEmpty() && Bukkit.getWorld(world) == null) missing.add("config.yml: visibility.world: there is no world '" + world + "' at the moment");
+        return missing;
     }
 
     private static String text(Vector spot) {
@@ -112,22 +151,25 @@ public final class Places {
 
     /** @return false if places.yml could not be written */
     public synchronized boolean add(Place place) {
-        Map<String, Place> changed = new TreeMap<>(places);
-        changed.put(place.name, place);
-        return save(changed);
+        return change(place.name, place);
     }
 
     /** @return false if places.yml could not be written */
     public synchronized boolean remove(String name) {
-        Map<String, Place> changed = new TreeMap<>(places);
-        changed.remove(name.toLowerCase(Locale.ROOT));
-        return save(changed);
+        return change(name.toLowerCase(Locale.ROOT), null);
     }
 
-    private boolean save(Map<String, Place> changed) {
-        YamlConfiguration file = new YamlConfiguration();
-        file.options().setHeader(List.of("Where pinatas appear. /pinota place add <name> writes this, and it can be changed by hand too."));
-        changed.forEach((id, place) -> {
+    /** Only touches this place. The others are as someone wrote them, maybe a moment ago and with comments. */
+    private boolean change(String id, @Nullable Place place) {
+        YamlConfiguration file = plugin.read("places.yml");
+        if (file == null) return false;
+        if (file.getKeys(false).isEmpty()) {
+            file.options().setHeader(List.of("Where pinatas appear. /pinota place add <name> writes this, and it can be changed by hand too."));
+        }
+        for (String name : file.getKeys(false)) {
+            if (name.equalsIgnoreCase(id)) file.set(name, null);
+        }
+        if (place != null) {
             file.set(id + ".world", place.world);
             file.set(id + ".at", text(place.at));
             if (place.to == null) {
@@ -136,14 +178,9 @@ public final class Places {
                 file.set(id + ".to", text(place.to));
                 file.set(id + ".in-air", place.inAir);
             }
-        });
-        try {
-            file.save(plugin.getDataPath().resolve("places.yml").toFile());
-        } catch (IOException e) {
-            plugin.getLogger().severe("places.yml could not be written: " + e.getMessage());
-            return false;
         }
-        places = changed;
+        if (!plugin.write("places.yml", file.saveToString())) return false;
+        use(file, new ArrayList<>());
         return true;
     }
 

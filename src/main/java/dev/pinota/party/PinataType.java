@@ -1,7 +1,7 @@
 package dev.pinota.party;
 
 import dev.pinota.Read;
-import dev.pinota.Settings;
+import dev.pinota.Reader;
 import dev.pinota.reward.Rewards;
 import net.kyori.adventure.sound.Sound;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -16,8 +16,6 @@ import org.bukkit.entity.Llama;
 import org.bukkit.entity.Mob;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -57,59 +55,43 @@ public record PinataType(String id, EntityType mob, String name, double size, do
     public record Prizes(Rewards hit, Rewards lastHit, Rewards everyone, Map<Integer, Rewards> top, Rewards once, int minHits) {
     }
 
-    /** @return null if it cannot be used at all */
-    public static @Nullable PinataType read(String id, ConfigurationSection file, List<String> problems) {
-        String mobName = file.getString("mob", "llama").toLowerCase(Locale.ROOT);
+    /**
+     * @param known all settings that there are
+     * @return null if it cannot be used at all
+     */
+    public static @Nullable PinataType read(String id, Reader file, @Nullable ConfigurationSection known) {
+        file.onlyKnows(known);
+        if (file.value("mob") == null) file.problem("mob", "it is missing, so this one is a llama");
+        String mobName = file.text("mob", "llama").toLowerCase(Locale.ROOT);
         NamespacedKey key = NamespacedKey.fromString(mobName);
         EntityType mob = key == null ? null : Registry.ENTITY_TYPE.get(key);
         if (mob == null || mob.getEntityClass() == null || !Mob.class.isAssignableFrom(mob.getEntityClass()) || !mob.isSpawnable()) {
-            problems.add(id + ".mob: '" + mobName + "' is not a mob that can be a pinata");
+            file.problem("mob", "'" + mobName + "' is not a mob that can be a pinata");
             return null;
         }
-        return new PinataType(id, mob, file.getString("name", "<b>" + id), Math.clamp(file.getDouble("size", 1), 0.1, 16),
-                Math.max(0, file.getDouble("weight", 1)),
-                new Hits(Math.max(1, file.getInt("hits", 20)), Math.max(0, file.getInt("hits-per-player")), Math.max(0, file.getInt("max-hits"))),
-                Math.max(0, file.getInt("seconds", 300)),
-                new Movement(Math.clamp(file.getDouble("speed", 1.4), 0, 5), Math.clamp(file.getDouble("range", 20), 1, 100),
-                        Math.clamp(file.getDouble("shy", 8), 0, 64), Math.clamp(file.getInt("move-every", 15), 5, 1200)),
-                readLook(id, file, problems), Hologram.read(id, file, problems), readTricks(id, file.getConfigurationSection("tricks"), problems), readPrizes(id, file, problems));
+        return new PinataType(id, mob, file.text("name", "<b>" + id), file.number("size", 1, 0.1, 16), file.number("weight", 1, 0, 1e9),
+                new Hits(file.whole("hits", 20, 1), file.whole("hits-per-player", 0, 0), file.whole("max-hits", 0, 0)),
+                file.whole("seconds", 300, 0),
+                new Movement(file.number("speed", 1.4, 0, 5), file.number("range", 20, 1, 100), file.number("shy", 8, 0, 64), file.whole("move-every", 15, 5, 1200)),
+                readLook(file), Hologram.read(file, known == null ? null : known.getConfigurationSection("hologram")), Trick.readAll(file), readPrizes(file));
     }
 
-    private static Look readLook(String id, ConfigurationSection file, List<String> problems) {
-        String glowName = file.getString("glow", "rainbow").toLowerCase(Locale.ROOT);
-        if (Read.isOff(glowName)) glowName = "off";
-        if (!List.of("rainbow", "random", "off").contains(glowName) && NamedTextColor.NAMES.value(glowName) == null) {
-            problems.add(id + ".glow: '" + glowName + "' is not rainbow, random, off or a colour of Minecraft");
-            glowName = "rainbow";
-        }
+    private static Look readLook(Reader file) {
+        String glow = file.text("glow", "rainbow").toLowerCase(Locale.ROOT);
+        if (Read.isOff(glow)) glow = "off";
+        else if (NamedTextColor.NAMES.value(glow) == null) glow = file.choice("glow", "rainbow", List.of("rainbow", "random", "off", "or a colour of Minecraft"));
 
-        List<Material> candy = new ArrayList<>();
-        for (String name : file.getStringList("candy")) {
-            Material item = Material.matchMaterial(name);
-            if (item == null || !item.isItem() || item.isAir()) problems.add(id + ".candy: there is no item called '" + name + "'");
-            else candy.add(item);
-        }
-
-        String[] particles = file.getString("particles", "firework 3").trim().split("\\s+");
-        String color = file.getString("llama-color", "random").toUpperCase(Locale.ROOT);
-        Llama.Color llama = null;
-        for (Llama.Color one : Llama.Color.values()) {
-            if (one.name().equals(color)) llama = one;
-        }
-        if (llama == null && !color.equals("RANDOM")) problems.add(id + ".llama-color can be random, creamy, white, brown or gray, not '" + color.toLowerCase(Locale.ROOT) + "'");
-
-        String carpet = file.getString("carpet", "rainbow").toLowerCase(Locale.ROOT);
+        String carpet = file.text("carpet", "rainbow").toLowerCase(Locale.ROOT);
         if (Read.isOff(carpet)) carpet = "none";
-        if (!List.of("rainbow", "random", "none").contains(carpet) && carpetOf(carpet) == null) {
-            problems.add(id + ".carpet: '" + carpet + "' is not rainbow, random, none or a colour such as light_blue");
-            carpet = "rainbow";
-        }
-        return new Look(glowName, Read.particle(particles[0], id + ".particles", problems), count(particles), List.copyOf(candy),
-                Math.clamp(file.getInt("fireworks", 6), 0, 50), llama, carpet, file.getBoolean("chest"), Read.sound(file.getString("hit-sound", "")));
-    }
+        else if (carpetOf(carpet) == null) carpet = file.choice("carpet", "rainbow", List.of("rainbow", "random", "none", "or a colour such as light_blue"));
 
-    private static int count(String[] particles) {
-        return particles.length > 1 && particles[1].matches("\\d{1,3}") ? Math.clamp(Integer.parseInt(particles[1]), 1, 100) : 3;
+        String color = file.text("llama-color", "random");
+        Llama.Color llama = color.equalsIgnoreCase("random") ? null : file.choice("llama-color", Llama.Color.CREAMY);
+
+        String[] particles = file.text("particles", "firework 3").split("\\s+");
+        int count = particles.length > 1 && particles[1].matches("\\d{1,3}") ? Math.clamp(Integer.parseInt(particles[1]), 1, 100) : 3;
+        return new Look(glow, file.particle("particles", particles[0]), count, file.items("candy"), file.whole("fireworks", 6, 0, 50),
+                llama, carpet, file.flag("chest", false), Read.sound(file.sound("hit-sound", "")));
     }
 
     /** Null if there is no such colour. */
@@ -120,24 +102,11 @@ public record PinataType(String id, EntityType mob, String name, double size, do
         return null;
     }
 
-    private static Map<Trick, Trick.How> readTricks(String id, @Nullable ConfigurationSection file, List<String> problems) {
-        Map<Trick, Trick.How> tricks = new EnumMap<>(Trick.class);
-        if (file == null) return tricks;
-        for (String name : file.getKeys(false)) {
-            Trick trick = Trick.byName(name);
-            if (trick == null) problems.add(id + ".tricks: there is no trick called '" + name + "'");
-            else tricks.put(trick, trick.read(file, name));
-        }
-        return tricks;
-    }
-
-    private static Prizes readPrizes(String id, ConfigurationSection file, List<String> problems) {
-        String path = id + ".rewards.";
-        return new Prizes(Rewards.read(file.getList("rewards.hit", List.of()), path + "hit", problems),
-                Rewards.read(file.getList("rewards.last-hit", List.of()), path + "last-hit", problems),
-                Rewards.read(file.getList("rewards.everyone", List.of()), path + "everyone", problems),
-                Settings.readNumbered(file.getConfigurationSection("rewards.top"), path + "top", problems),
-                Rewards.read(file.getList("rewards.once", List.of()), path + "once", problems),
-                Math.max(0, file.getInt("min-hits", 1)));
+    private static Prizes readPrizes(Reader file) {
+        Reader rewards = file.below("rewards");
+        if (rewards != null) rewards.onlyKnows(List.of("hit", "last-hit", "everyone", "top", "once"));
+        else if (file.value("rewards") != null) file.problem("rewards", "it needs hit, last-hit, everyone, top or once below it");
+        return new Prizes(Rewards.read(file, "rewards.hit"), Rewards.read(file, "rewards.last-hit"), Rewards.read(file, "rewards.everyone"),
+                Rewards.readNumbered(file, "rewards.top"), Rewards.read(file, "rewards.once"), file.whole("min-hits", 1, 0));
     }
 }

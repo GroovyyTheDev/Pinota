@@ -4,6 +4,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.metadata.MetadataValue;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -64,8 +65,11 @@ public record Reward(double chance, List<Prize> prizes, boolean oneOf, String pe
 
     /** The line for an item. */
     public static String write(ItemStack item, double chance) {
-        String percent = chance >= 100 ? "" : (chance == Math.rint(chance) ? String.valueOf((int) chance) : String.valueOf(chance)) + "% ";
-        return percent + Prize.write(item);
+        return percent(chance) + Prize.write(item);
+    }
+
+    static String percent(double chance) {
+        return chance >= 100 ? "" : BigDecimal.valueOf(chance).stripTrailingZeros().toPlainString() + "% ";
     }
 
     boolean isFor(Player player, String site, boolean wasOffline) {

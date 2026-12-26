@@ -2,42 +2,32 @@ package dev.pinota;
 
 import dev.pinota.party.PinataType;
 import dev.pinota.party.Places;
-import dev.pinota.reward.Reward;
 import dev.pinota.votes.Voter;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.StringUtil;
-import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 /** {@code /pinota}, for players and admins. */
 final class PinotaCommand implements TabExecutor {
 
-    static final List<String> VISIBILITY = List.of("hide", "show", "toggle", "status");
+    private static final List<String> VISIBILITY = List.of("hide", "show", "toggle", "status");
 
     private static final List<String> FOR_ALL = List.of("votes", "top", "visibility");
     private static final List<String> FOR_ADMINS = List.of("start", "stop", "place", "reward", "vote", "setvotes", "month", "waiting", "backup", "reload", "help");
-    private static final List<String> REWARD_LISTS = List.of("hit", "last-hit", "everyone", "top.1", "top.2", "top.3");
-    private static final List<String> CHANCES = List.of("100", "25", "5");
+    /** Of one /pinota vote. */
+    private static final int MOST_VOTES = 1000;
     private static final Set<String> FOR_PLAYERS = Set.of("go", "reward");
 
     private static final String[][] HELP = {
@@ -61,11 +51,28 @@ final class PinotaCommand implements TabExecutor {
             {"/pinota reload", "read the files again"}};
 
     private final PinotaPlugin plugin;
-    /** The corners an admin has set, for a place that is a box. */
-    private final Map<UUID, Location[]> corners = new ConcurrentHashMap<>();
+    private final PlaceCommand places;
+    private final RewardCommand rewards;
 
     PinotaCommand(PinotaPlugin plugin) {
         this.plugin = plugin;
+        places = new PlaceCommand(plugin);
+        rewards = new RewardCommand(plugin);
+    }
+
+    /** {@code /pinatavisibility}, which is the same as {@code /pinota visibility}. */
+    TabExecutor visibility() {
+        return new TabExecutor() {
+            @Override
+            public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String @NotNull [] args) {
+                return changeVisibility(sender, args.length == 0 ? "toggle" : args[0]);
+            }
+
+            @Override
+            public List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String @NotNull [] args) {
+                return args.length == 1 ? matching(args[0], VISIBILITY) : List.of();
+            }
+        };
     }
 
     @Override
@@ -76,32 +83,61 @@ final class PinotaCommand implements TabExecutor {
         } else if (FOR_PLAYERS.contains(what) && !(sender instanceof Player)) {
             send(sender, "players-only");
         } else {
-            switch (what) {
-                case "votes" -> votes(sender, args);
-                case "top" -> top(sender);
-                case "visibility" -> visibility(sender, args.length < 2 ? "toggle" : args[1]);
-                case "go" -> go((Player) sender);
-                case "start" -> start(sender, args);
-                case "stop" -> global(() -> {
-                    plugin.party().stop();
-                    send(sender, "stopped");
-                });
-                case "place" -> place(sender, args);
-                case "reward" -> reward((Player) sender, args);
-                case "vote" -> vote(sender, args);
-                case "setvotes" -> setVotes(sender, args);
-                case "month" -> month(sender, args);
-                case "waiting" -> waiting(sender, args);
-                case "backup" -> plugin.votes().backUpNow(name -> send(sender, name == null ? "backup-failed" : "backup-made", "file", String.valueOf(name)));
-                case "reload" -> {
-                    if (plugin.reload()) send(sender, "reloaded", "count", plugin.settings().types().size());
-                    else send(sender, "reload-failed");
-                }
-                case "help" -> help(sender);
-                default -> info(sender);
+            boolean understood = run(sender, what, args);
+            if (understood) return true;
+            if (sender.hasPermission("pinota.admin")) help(sender);
+            else info(sender);
+        }
+        return true;
+    }
+
+    /** @return false if it is not written in a way this knows */
+    private boolean run(CommandSender sender, String what, String[] args) {
+        switch (what) {
+            case "votes" -> votes(sender, args);
+            case "top" -> top(sender);
+            case "visibility" -> {
+                return changeVisibility(sender, args.length < 2 ? "toggle" : args[1]);
+            }
+            case "go" -> go((Player) sender);
+            case "start" -> start(sender, args);
+            case "stop" -> global(() -> send(sender, plugin.party().stop() ? "stopped" : "none-running"));
+            case "place" -> {
+                return places.run(sender, args);
+            }
+            case "reward" -> {
+                return rewards.run((Player) sender, args);
+            }
+            case "vote" -> {
+                return vote(sender, args);
+            }
+            case "setvotes" -> {
+                return setVotes(sender, args);
+            }
+            case "month" -> {
+                return month(sender, args);
+            }
+            case "waiting" -> {
+                return waiting(sender, args);
+            }
+            case "backup" -> plugin.votes().backUpNow(name -> send(sender, name == null ? "backup-failed" : "backup-made", "file", String.valueOf(name)));
+            case "reload" -> reload(sender);
+            case "" -> info(sender);
+            default -> {
+                return false;
             }
         }
         return true;
+    }
+
+    private void reload(CommandSender sender) {
+        if (!plugin.reload()) {
+            send(sender, "reload-failed");
+            return;
+        }
+        List<String> problems = plugin.problems();
+        send(sender, "reloaded", "count", plugin.settings().typeNames().size());
+        if (!problems.isEmpty()) send(sender, "reload-problems", "count", problems.size(), "problem", problems.getFirst());
     }
 
     private void global(Runnable work) {
@@ -138,7 +174,11 @@ final class PinotaCommand implements TabExecutor {
         }
         String name = args.length < 2 ? sender.getName() : args[1];
         Voter voter = plugin.votes().find(name);
-        send(sender, "info.votes", "player", voter == null ? name : voter.name(), "month", voter == null ? 0 : voter.in(plugin.votes().month()),
+        if (voter == null && args.length > 1) {
+            send(sender, "no-voter", "player", name);
+            return;
+        }
+        send(sender, "info.votes", "player", voter == null ? name : voter.name(), "month", voter == null ? 0 : voter.votesIn(plugin.votes().month()),
                 "total", voter == null ? 0 : voter.total());
     }
 
@@ -146,29 +186,27 @@ final class PinotaCommand implements TabExecutor {
         List<Voter> top = plugin.votes().top();
         send(sender, top.isEmpty() ? "info.top-empty" : "info.top");
         for (int i = 0; i < top.size(); i++) {
-            plugin.messages().line(sender, "info.top-line", "rank", i + 1, "player", top.get(i).name(), "votes", top.get(i).in(plugin.votes().month()));
+            plugin.messages().line(sender, "info.top-line", "rank", i + 1, "player", top.get(i).name(), "votes", top.get(i).votesIn(plugin.votes().month()));
         }
     }
 
-    /** Also {@code /pinatavisibility}. */
-    boolean visibility(CommandSender sender, String what) {
+    private boolean changeVisibility(CommandSender sender, String written) {
+        String what = written.toLowerCase(Locale.ROOT);
         if (!sender.hasPermission("pinota.visibility")) {
             send(sender, "no-permission");
         } else if (!(sender instanceof Player player)) {
             send(sender, "players-only");
         } else if (!plugin.settings().mayHide) {
             send(sender, "visibility.disabled");
+        } else if (!VISIBILITY.contains(what)) {
+            return false;
         } else {
-            boolean hide = plugin.hidden().wants(player);
-            switch (what.toLowerCase(Locale.ROOT)) {
-                case "hide" -> hide = true;
-                case "show" -> hide = false;
-                case "status" -> {
-                    send(sender, hide ? "visibility.is-hidden" : "visibility.is-shown");
-                    return true;
-                }
-                default -> hide = !hide;
+            boolean hidden = plugin.hidden().wants(player);
+            if (what.equals("status")) {
+                send(sender, hidden ? "visibility.is-hidden" : "visibility.is-shown");
+                return true;
             }
+            boolean hide = what.equals("hide") || what.equals("toggle") && !hidden;
             plugin.hidden().set(player, hide);
             send(sender, hide ? "visibility.hidden" : "visibility.shown");
         }
@@ -182,6 +220,10 @@ final class PinotaCommand implements TabExecutor {
     }
 
     private void start(CommandSender sender, String[] args) {
+        if (plugin.isHeld()) {
+            send(sender, "reload-failed");
+            return;
+        }
         PinataType type = args.length < 2 || args[1].equalsIgnoreCase("random") ? null : plugin.settings().type(args[1]);
         if (type == null && args.length > 1 && !args[1].equalsIgnoreCase("random")) {
             send(sender, "no-pinata", "pinata", args[1]);
@@ -198,171 +240,66 @@ final class PinotaCommand implements TabExecutor {
         });
     }
 
-    private void place(CommandSender sender, String[] args) {
-        String what = args.length < 2 ? "list" : args[1].toLowerCase(Locale.ROOT);
-        if (what.equals("pos1") || what.equals("pos2")) {
-            if (!(sender instanceof Player player)) {
-                send(sender, "players-only");
-                return;
-            }
-            corners.computeIfAbsent(player.getUniqueId(), id -> new Location[2])[what.equals("pos1") ? 0 : 1] = player.getLocation();
-            send(sender, "corner-set", "corner", what);
-        } else if (what.equals("list") || args.length < 3) {
-            List<String> all = plugin.places().describe();
-            send(sender, all.isEmpty() ? "no-places" : "places", "count", all.size());
-            for (String place : all) plugin.messages().line(sender, "places-line", "place", place);
-        } else if (what.equals("remove")) {
-            boolean there = plugin.places().get(args[2]) != null;
-            send(sender, !there ? "no-place" : plugin.places().remove(args[2]) ? "place-removed" : "write-failed", "place", args[2]);
-        } else if (!(sender instanceof Player player)) {
-            send(sender, "players-only");
-        } else {
-            add(player, args[2], args.length < 4 ? "5" : args[3].toLowerCase(Locale.ROOT));
-        }
+    /** Null if it is not a whole number from 0. */
+    static @Nullable Integer number(String text) {
+        return text.matches("\\d{1,9}") ? Integer.valueOf(text) : null;
     }
 
-    /** @param form a radius, "box" or "air" */
-    private void add(Player player, String wanted, String form) {
-        String name = wanted.replaceAll("[^\\p{L}\\p{N}_-]", "").toLowerCase(Locale.ROOT); // a dot would be a section in the file
-        if (name.isEmpty()) {
-            help(player);
-            return;
-        }
-        Places.Place place;
-        if (form.equals("box") || form.equals("air")) {
-            Location[] set = corners.get(player.getUniqueId());
-            if (set == null || set[0] == null || set[1] == null || !set[0].getWorld().equals(set[1].getWorld())) {
-                send(player, "corners-missing");
-                return;
-            }
-            Vector low = Vector.getMinimum(set[0].toVector(), set[1].toVector());
-            Vector high = Vector.getMaximum(set[0].toVector(), set[1].toVector());
-            place = new Places.Place(name, set[0].getWorld().getName(), low, 0, high, form.equals("air"));
-        } else {
-            place = new Places.Place(name, player.getWorld().getName(), player.getLocation().toVector(), Math.min(200, number(form, 5)), null, false);
-        }
-        send(player, plugin.places().add(place) ? "place-added" : "write-failed", "place", place.describe());
-    }
-
-    private static int number(String text, int otherwise) {
-        try {
-            return Math.max(0, Integer.parseInt(text));
-        } catch (NumberFormatException e) {
-            return otherwise;
-        }
-    }
-
-    /** Writes the item in the hand of a player into the file, just as they could do it themselves. */
-    private void reward(Player player, String[] args) {
-        boolean vote = args.length > 1 && args[1].equalsIgnoreCase("vote");
-        PinataType type = args.length > 2 && !vote ? plugin.settings().type(args[1]) : null;
-        String list = args.length > 2 && !vote ? args[2].toLowerCase(Locale.ROOT) : "";
-        if (!vote && (type == null || !REWARD_LISTS.contains(list) && !list.matches("top\\.[1-9]\\d?"))) {
-            if (args.length > 2 && type == null) send(player, "no-pinata", "pinata", args[1]);
-            else help(player);
-            return;
-        }
-        ItemStack item = player.getInventory().getItemInMainHand();
-        if (item.isEmpty()) {
-            send(player, "reward-hold");
-            return;
-        }
-        double chance = chance(args.length > (vote ? 2 : 3) ? args[vote ? 2 : 3] : "100");
-        String line = Reward.write(item, chance);
-        String path = vote ? "votes.rewards" : type.id() + ".rewards." + list;
-        if (!add(vote ? "config.yml" : "pinatas.yml", path, line)) {
-            send(player, "write-failed");
-            return;
-        }
-        plugin.reload();
-        send(player, "reward-added", "reward", line, "list", path);
-    }
-
-    private static double chance(String text) {
-        try {
-            return Math.clamp(Double.parseDouble(text.replace("%", "")), 0.0001, 100);
-        } catch (NumberFormatException e) {
-            return 100;
-        }
-    }
-
-    private boolean add(String name, String list, String line) {
-        YamlConfiguration file = plugin.read(name);
-        if (file == null) return false;
-        Path path = plugin.getDataPath().resolve(name);
-        try {
-            String text = ListLines.add(Files.readString(path), list, line);
-            if (text == null) { // the list is not there yet, or written in an unusual way
-                List<Object> lines = new ArrayList<>(file.getList(list, List.of()));
-                lines.add(line);
-                file.set(list, lines);
-                file.options().width(1000); // or long lines are broken into several
-                text = file.saveToString();
-            }
-            Files.writeString(path, text);
-            return true;
-        } catch (IOException e) {
-            plugin.getLogger().severe(name + " could not be written: " + e.getMessage());
-            return false;
-        }
-    }
-
-    private void vote(CommandSender sender, String[] args) {
-        if (args.length < 2) {
-            help(sender);
-            return;
-        }
-        int count = args.length < 3 ? 1 : Math.clamp(number(args[2], 1), 1, 1000);
+    private boolean vote(CommandSender sender, String[] args) {
+        Integer count = args.length < 3 ? Integer.valueOf(1) : number(args[2]);
+        if (args.length < 2 || count == null) return false;
         global(() -> {
-            for (int i = 0; i < count; i++) plugin.votes().vote(args[1], args.length < 4 ? "test" : args[3], "");
+            for (int i = 0; i < Math.min(count, MOST_VOTES); i++) plugin.votes().vote(args[1], args.length < 4 ? "test" : args[3], "");
         });
+        return true;
     }
 
-    private void setVotes(CommandSender sender, String[] args) {
+    private boolean setVotes(CommandSender sender, String[] args) {
         int goal = plugin.settings().goal;
-        if (args.length < 2) {
-            help(sender);
-            return;
-        }
+        Integer count = args.length < 2 ? null : number(args[1]);
+        if (count == null) return false;
         global(() -> {
-            plugin.votes().setCounter(Math.clamp(number(args[1], 0), 0, Math.max(0, goal - 1)));
+            plugin.votes().setCounter(Math.clamp(count, 0, Math.max(0, goal - 1)));
             send(sender, "votes-set", "votes", plugin.votes().counter(), "goal", goal);
         });
+        return true;
     }
 
-    private void month(CommandSender sender, String[] args) {
-        String what = args.length < 3 ? "" : args[1].toLowerCase(Locale.ROOT);
+    /** {@code month reset <player|everyone>} or {@code month set|add <player> <count>} */
+    private boolean month(CommandSender sender, String[] args) {
+        if (args.length < 3) return false;
+        String what = args[1].toLowerCase(Locale.ROOT);
+        Integer count = what.equals("reset") ? Integer.valueOf(0) : args.length < 4 ? null : number(args[3]);
+        if (count == null || !List.of("set", "add", "reset").contains(what)) return false;
         if (what.equals("reset") && args[2].equalsIgnoreCase("everyone")) {
             plugin.votes().resetMonth();
             send(sender, "month-reset");
-            return;
+            return true;
         }
-        Voter known = args.length < 3 ? null : plugin.votes().find(args[2]);
-        if (args.length > 2 && known == null) {
+        Voter known = plugin.votes().find(args[2]);
+        if (known == null) {
             send(sender, "no-voter", "player", args[2]);
-        } else if (known != null && (what.equals("reset") || args.length > 3 && (what.equals("set") || what.equals("add")))) {
-            int count = args.length > 3 ? number(args[3], 0) : 0;
-            Voter voter = plugin.votes().setMonthly(known.name(), votes -> what.equals("add") ? votes + count : what.equals("set") ? count : 0);
-            send(sender, "month-set", "player", voter.name(), "votes", voter.in(plugin.votes().month()));
-        } else {
-            help(sender);
+            return true;
         }
+        Voter voter = plugin.votes().setMonthly(known.name(), votes -> what.equals("add") ? votes + count : count);
+        send(sender, "month-set", "player", voter.name(), "votes", voter.votesIn(plugin.votes().month()));
+        return true;
     }
 
-    private void waiting(CommandSender sender, String[] args) {
-        Voter voter = args.length < 2 ? null : plugin.votes().find(args[1]);
-        if (args.length < 2) {
-            help(sender);
-        } else if (voter == null) {
+    private boolean waiting(CommandSender sender, String[] args) {
+        if (args.length < 2) return false;
+        Voter voter = plugin.votes().find(args[1]);
+        if (voter == null) {
             send(sender, "no-voter", "player", args[1]);
         } else if (args.length > 2 && args[2].equalsIgnoreCase("clear")) {
-            send(sender, "waiting-cleared", "player", voter.name(), "count", plugin.votes().clearWaiting(voter.name()).size());
+            send(sender, "waiting-cleared", "player", voter.name(), "count", plugin.votes().clearWaiting(voter.name()));
         } else {
             send(sender, "waiting-votes", "player", voter.name(), "count", voter.waiting().size());
         }
+        return true;
     }
 
-    static List<String> matching(String typed, List<String> options) {
+    private static List<String> matching(String typed, List<String> options) {
         return StringUtil.copyPartialMatches(typed, options, new ArrayList<>());
     }
 
@@ -386,11 +323,11 @@ final class PinotaCommand implements TabExecutor {
                 return null;
             }
             case "start2" -> {
-                options.addAll(plugin.settings().types());
+                options.addAll(plugin.settings().typeNames());
                 options.add("random");
             }
             case "start3" -> options.addAll(plugin.places().names());
-            case "place2" -> options.addAll(List.of("add", "remove", "list", "pos1", "pos2"));
+            case "place2" -> options.addAll(PlaceCommand.ACTIONS);
             case "place3" -> {
                 if (second.equals("remove")) options.addAll(plugin.places().names());
             }
@@ -399,11 +336,11 @@ final class PinotaCommand implements TabExecutor {
             }
             case "reward2" -> {
                 options.add("vote");
-                options.addAll(plugin.settings().types());
+                options.addAll(plugin.settings().typeNames());
             }
-            case "reward3" -> options.addAll(second.equals("vote") ? CHANCES : REWARD_LISTS);
+            case "reward3" -> options.addAll(second.equals("vote") ? RewardCommand.CHANCES : RewardCommand.LISTS);
             case "reward4" -> {
-                if (!second.equals("vote")) options.addAll(CHANCES);
+                if (!second.equals("vote")) options.addAll(RewardCommand.CHANCES);
             }
             case "month2" -> options.addAll(List.of("set", "add", "reset"));
             case "waiting3" -> options.add("clear");

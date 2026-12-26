@@ -1,5 +1,6 @@
 package dev.pinota.party;
 
+import dev.pinota.Reader;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -39,7 +40,7 @@ class HologramTest {
     private Hologram.Style read(String yaml) throws InvalidConfigurationException {
         YamlConfiguration file = new YamlConfiguration();
         file.loadFromString(yaml);
-        return Hologram.read("frog", file, problems);
+        return Hologram.read(new Reader(file, "pinatas.yml: frog.", problems), null);
     }
 
     private static Hologram.State state(int left, String time, String top) {
@@ -85,8 +86,8 @@ class HologramTest {
     void mistakesAreNamedAndTheRestWorks() throws InvalidConfigurationException {
         Hologram.Style style = read("hologram: { background: blak 40, align: middle, facing: me, item: ckae, scale: -4 }");
         assertNotNull(style);
-        assertEquals(4, problems.size(), problems.toString());
-        assertTrue(problems.get(1).contains("frog.hologram"), problems.toString());
+        assertEquals(5, problems.size(), problems.toString());
+        assertTrue(problems.get(1).startsWith("pinatas.yml: frog.hologram."), problems.toString());
         assertEquals(TextDisplay.TextAlignment.CENTER, style.align());
         assertNull(style.item());
     }

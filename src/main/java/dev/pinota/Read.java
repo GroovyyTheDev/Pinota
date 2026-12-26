@@ -8,10 +8,9 @@ import org.bukkit.Particle;
 import org.bukkit.Registry;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
 import java.util.Locale;
 
-/** Reads short texts of the files. */
+/** Turns short texts of the files into what they mean. */
 public final class Read {
 
     private Read() {
@@ -29,18 +28,23 @@ public final class Read {
             return Sound.sound(Key.key(parts[0].toLowerCase(Locale.ROOT)), Sound.Source.MASTER,
                     parts.length > 1 ? Float.parseFloat(parts[1]) : 1, parts.length > 2 ? Float.parseFloat(parts[2]) : 1);
         } catch (InvalidKeyException | NumberFormatException e) {
-            return null; // a typo in a sound does not take anything else away
+            return null; // it was named when the file was read
         }
     }
 
-    /** Null for none. */
-    public static @Nullable Particle particle(String text, String path, List<String> problems) {
+    /** What is wrong with a sound, or null. Those of a resource pack are not known here. */
+    static @Nullable String wrongSound(String text) {
         if (isOff(text)) return null;
+        Sound sound = sound(text);
+        if (sound == null) return "'" + text + "' is not a sound with a volume and a pitch, such as ui.button.click 1 1.2";
+        NamespacedKey key = new NamespacedKey(sound.name().namespace(), sound.name().value());
+        return key.getNamespace().equals(NamespacedKey.MINECRAFT) && Registry.SOUNDS.get(key) == null ? "Minecraft has no sound '" + key.getKey() + "'" : null;
+    }
+
+    /** Null if there is none that can be used without a block or a colour. */
+    static @Nullable Particle particle(String text) {
         NamespacedKey key = NamespacedKey.fromString(text.toLowerCase(Locale.ROOT));
         Particle particle = key == null ? null : Registry.PARTICLE_TYPE.get(key);
-        // some need a block or a colour as well
-        if (particle != null && particle.getDataType() == Void.class) return particle;
-        problems.add(path + ": '" + text + "' is not a particle that can be used here");
-        return null;
+        return particle != null && particle.getDataType() == Void.class ? particle : null;
     }
 }

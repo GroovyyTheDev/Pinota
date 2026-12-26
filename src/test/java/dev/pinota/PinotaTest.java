@@ -7,6 +7,7 @@ import dev.pinota.reward.Rewards;
 import dev.pinota.votes.Voter;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.configuration.MemoryConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.Vector;
@@ -19,14 +20,21 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.StringReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.Statement;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
+import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -64,6 +72,25 @@ class PinotaTest {
         plugin.votes().vote(name, "test", "");
     }
 
+    /** Votes that waited are paid as soon as another thread has saved that. */
+    private void untilTrue(BooleanSupplier condition) {
+        for (int i = 0; i < 500 && !condition.getAsBoolean(); i++) {
+            server.getScheduler().performOneTick();
+            LockSupport.parkNanos(10_000_000);
+        }
+        assertTrue(condition.getAsBoolean(), "still not after 5 seconds");
+        server.getScheduler().performTicks(5); // and nothing more comes
+    }
+
+    private void write(String name, String text) throws IOException {
+        Files.writeString(plugin.getDataPath().resolve(name), text);
+        assertTrue(plugin.reload());
+    }
+
+    private String file(String name) throws IOException {
+        return Files.readString(plugin.getDataPath().resolve(name));
+    }
+
     private static int count(PlayerMock player, Material item) {
         int count = 0;
         for (ItemStack stack : player.getInventory().getContents()) {
@@ -98,7 +125,7 @@ class PinotaTest {
         assertEquals(5, problems.size(), problems.toString());
         assertEquals(20, settings.goal);
         assertEquals(1, settings.voteRewards.list().size());
-        assertEquals(List.of("pig"), settings.types());
+        assertEquals(List.of("pig"), settings.typeNames());
 
         Files.writeString(plugin.getDataPath().resolve("config.yml"), "party: [");
         Settings before = plugin.settings();
@@ -109,8 +136,8 @@ class PinotaTest {
     @Test
     void rewardLines() {
         List<String> problems = new ArrayList<>();
-        List<Reward> read = Rewards.read(List.of("diamond", "25% golden_apple 3", "0.5% /eco give <player> 500", "minecraft:stone 64",
-                Map.of("chance", 12.5, "one-of", List.of("emerald 2", "golden_apple"), "permission", "vip", "site", "A.com", "stop", true)), "x", problems).list();
+        List<Reward> read = rewards(problems, List.of("diamond", "25% golden_apple 3", "0.5% /eco give <player> 500", "minecraft:stone 64",
+                Map.of("chance", 12.5, "one-of", List.of("emerald 2", "golden_apple"), "permission", "vip", "site", "A.com", "stop", true)));
         assertEquals(List.of(), problems);
         assertEquals(100, read.get(0).chance());
         assertEquals(3, read.get(1).prizes().getFirst().item().getAmount());
@@ -121,8 +148,19 @@ class PinotaTest {
         assertEquals(new Reward(12.5, read.get(4).prizes(), true, "vip", List.of("A.com"), true, false, false), read.get(4));
         assertEquals(2, read.get(4).prizes().size());
 
-        Rewards.read(List.of(Map.of("chance", 10), Map.of("give", "diamond", "chanse", 5), "", Map.of("give", "diamond", "chance", "often")), "x", problems);
-        assertEquals(4, problems.size(), problems.toString());
+        rewards(problems, List.of(Map.of("chance", 10), Map.of("give", "diamond", "chanse", 5), "", Map.of("give", "diamond", "chance", "often"), "25 diamond"));
+        assertEquals(5, problems.size(), problems.toString());
+        assertTrue(problems.getLast().contains("25% diamond"), problems.toString());
+
+        problems.clear();
+        assertEquals(1, rewards(problems, "diamond 3").size()); // without a list
+        assertEquals(List.of(), problems);
+    }
+
+    private static List<Reward> rewards(List<String> problems, Object written) {
+        MemoryConfiguration file = new MemoryConfiguration();
+        file.set("x", written);
+        return Rewards.read(new Reader(file, "", problems), "x").list();
     }
 
     @Test
@@ -152,8 +190,7 @@ class PinotaTest {
         for (int i = 0; i < 3; i++) vote("Alex");
         assertEquals(3, plugin.votes().find("alex").waiting().size());
         PlayerMock alex = server.addPlayer("Alex");
-        server.getScheduler().performTicks(70);
-        assertEquals(3, count(alex, Material.IRON_INGOT));
+        untilTrue(() -> count(alex, Material.IRON_INGOT) == 3);
         plugin.votes().payWaiting(alex);
         server.getScheduler().performTicks(5);
         assertEquals(3, count(alex, Material.IRON_INGOT));
@@ -185,10 +222,10 @@ class PinotaTest {
     void aNewMonthStartsAtZero() {
         vote("Alex");
         Voter voter = plugin.votes().find("Alex");
-        assertEquals(1, voter.in(plugin.votes().month()));
-        assertEquals(0, voter.in(plugin.votes().month().plusMonths(1)));
+        assertEquals(1, voter.votesIn(plugin.votes().month()));
+        assertEquals(0, voter.votesIn(plugin.votes().month().plusMonths(1)));
         assertEquals(1, voter.total());
-        assertEquals(0, voter.in(YearMonth.of(2020, 1)));
+        assertEquals(0, voter.votesIn(YearMonth.of(2020, 1)));
     }
 
     @Test
@@ -245,11 +282,10 @@ class PinotaTest {
         plugin.votes().vote("Alex", "A.com", "2");
         PlayerMock alex = server.addPlayer("Alex");
         alex.addAttachment(plugin, "vip", true);
-        server.getScheduler().performTicks(70);
+        untilTrue(() -> count(alex, Material.IRON_INGOT) == 1);
         assertEquals(1, count(alex, Material.EMERALD)); // it still knows the site
         assertEquals(1, count(alex, Material.DIAMOND));
         assertEquals(0, count(alex, Material.GOLD_INGOT));
-        assertEquals(1, count(alex, Material.IRON_INGOT));
     }
 
     @Test
@@ -260,13 +296,13 @@ class PinotaTest {
         vote("Steve");
         admin.performCommand("pinota month set alex 12");
         admin.performCommand("pinota month add Alex 3");
-        assertEquals(15, plugin.votes().find("Alex").in(plugin.votes().month()));
+        assertEquals(15, plugin.votes().find("Alex").votesIn(plugin.votes().month()));
         assertEquals(1, plugin.votes().find("Alex").total());
         admin.performCommand("pinota month reset Alex");
-        assertEquals(0, plugin.votes().find("Alex").in(plugin.votes().month()));
-        assertEquals(1, plugin.votes().find("Steve").in(plugin.votes().month()));
+        assertEquals(0, plugin.votes().find("Alex").votesIn(plugin.votes().month()));
+        assertEquals(1, plugin.votes().find("Steve").votesIn(plugin.votes().month()));
         admin.performCommand("pinota month reset everyone");
-        assertEquals(0, plugin.votes().find("Steve").in(plugin.votes().month()));
+        assertEquals(0, plugin.votes().find("Steve").votesIn(plugin.votes().month()));
         admin.performCommand("pinota waiting Alex clear");
         assertEquals(0, plugin.votes().find("Alex").waiting().size());
     }
@@ -282,18 +318,219 @@ class PinotaTest {
     @Test
     void copiesOfTheVotes() throws Exception {
         vote("Alex");
+        Path folder = Files.createDirectories(plugin.getDataPath().resolve("backups"));
         for (int i = 1; i < 10; i++) {
-            Files.createDirectories(plugin.getDataPath().resolve("backups"));
-            Files.writeString(plugin.getDataPath().resolve("backups/votes-2026-01-0" + i + ".db"), "old");
+            Files.writeString(folder.resolve("votes-2026-01-0" + i + ".db"), "old");
+            Files.writeString(folder.resolve("votes-2026-01-0" + i + "-120000.db"), "old");
         }
         CompletableFuture<String> made = new CompletableFuture<>();
         plugin.votes().backUpNow(made::complete);
         assertNotNull(made.get(10, TimeUnit.SECONDS));
-        try (Stream<Path> files = Files.list(plugin.getDataPath().resolve("backups"))) {
-            List<String> names = files.map(file -> file.getFileName().toString()).sorted().toList();
-            assertEquals(7, names.size(), names.toString());
-            assertEquals("votes-2026-01-04.db", names.getFirst());
+        List<String> names = names(folder);
+        // seven of those someone asked for, and all that were made by day
+        assertEquals(7 + 9, names.size(), names.toString());
+        assertTrue(names.contains("votes-2026-01-04-120000.db"), names.toString());
+        assertFalse(names.contains("votes-2026-01-03-120000.db"), names.toString());
+    }
+
+    @Test
+    void anOldCopyThatCannotBeRemovedDoesNoHarm() throws Exception {
+        set("config.yml", "votes.backups", 1);
+        vote("Alex");
+        Path stuck = Files.createDirectories(plugin.getDataPath().resolve("backups/votes-2026-01-01-120000.db"));
+        Files.writeString(stuck.resolve("file"), "a folder with something in it cannot be deleted");
+        CompletableFuture<String> made = new CompletableFuture<>();
+        plugin.votes().backUpNow(made::complete);
+        String copy = made.get(10, TimeUnit.SECONDS);
+        assertTrue(names(stuck.getParent()).contains(copy), copy);
+    }
+
+    private static List<String> names(Path folder) throws IOException {
+        try (Stream<Path> files = Files.list(folder)) {
+            return files.map(file -> file.getFileName().toString()).sorted().toList();
         }
+    }
+
+    @Test
+    void aVoteThatWaitedKeepsItsNumber() throws IOException {
+        write("config.yml", "votes: { rewards: [], milestones: { 2: [emerald], 3: [diamond] } }");
+        vote("Alex");
+        vote("Alex");
+        PlayerMock alex = server.addPlayer("Alex");
+        vote("Alex"); // before the other two are paid
+        untilTrue(() -> count(alex, Material.EMERALD) == 1);
+        assertEquals(1, count(alex, Material.DIAMOND));
+    }
+
+    @Test
+    void theFirstVotesWaitIfThereIsALimit() throws IOException {
+        write("config.yml", "votes: { max-waiting: 2, rewards: [], milestones: { 2: [emerald], 5: [diamond] } }");
+        for (int i = 0; i < 5; i++) vote("Alex");
+        PlayerMock alex = server.addPlayer("Alex");
+        untilTrue(() -> count(alex, Material.EMERALD) == 1);
+        assertEquals(0, count(alex, Material.DIAMOND));
+    }
+
+    @Test
+    void votesOfTheFirstVersionStillWait() throws Exception {
+        write("config.yml", "votes: { rewards: [], milestones: { 7: [emerald], 8: [diamond] } }");
+        restart(() -> {
+            try (Connection file = DriverManager.getConnection("jdbc:sqlite:" + plugin.getDataPath().resolve("votes.db")); Statement statement = file.createStatement()) {
+                statement.execute("REPLACE INTO voters VALUES ('alex', 'Alex', 8, '2026-01', 2, 'a.com' || char(10) || char(10), 5)");
+            }
+        });
+        PlayerMock alex = server.addPlayer("Alex");
+        untilTrue(() -> count(alex, Material.EMERALD) == 1);
+        assertEquals(1, count(alex, Material.DIAMOND));
+    }
+
+    @Test
+    void nothingIsPaidThatCannotBeSaved() throws Exception {
+        write("config.yml", "votes: { rewards: [diamond] }");
+        for (int i = 0; i < 4; i++) vote("Alex");
+        restart(() -> { });
+        PlayerMock alex = server.addPlayer("Alex");
+        try (Connection other = DriverManager.getConnection("jdbc:sqlite:" + plugin.getDataPath().resolve("votes.db")); Statement statement = other.createStatement()) {
+            statement.execute("BEGIN IMMEDIATE"); // nobody else can write now
+            server.getScheduler().performTicks(70);
+            LockSupport.parkNanos(TimeUnit.SECONDS.toNanos(4)); // longer than SQLite waits for it
+            server.getScheduler().performTicks(5);
+            assertEquals(0, count(alex, Material.DIAMOND));
+        }
+        vote("Steve"); // the next change tries it again
+        untilTrue(() -> count(alex, Material.DIAMOND) == 4);
+        restart(() -> { });
+        assertEquals(0, plugin.votes().find("Alex").waiting().size());
+    }
+
+    private interface Work {
+        void run() throws Exception;
+    }
+
+    private void restart(Work between) throws Exception {
+        server.getPluginManager().disablePlugin(plugin);
+        between.run();
+        server.getPluginManager().enablePlugin(plugin);
+        assertTrue(plugin.isEnabled());
+    }
+
+    @Test
+    void votesWaitWhileAFileIsBroken() throws Exception {
+        write("config.yml", "party: { votes: 2 }\nvotes: { rewards: [diamond] }");
+        String good = file("config.yml");
+        restart(() -> Files.writeString(plugin.getDataPath().resolve("config.yml"), "party: [\"a"));
+        assertTrue(plugin.isHeld());
+        PlayerMock alex = server.addPlayer("Alex");
+        alex.setOp(true);
+        vote("Alex");
+        vote("Steve");
+        alex.performCommand("pinota start");
+        server.getScheduler().performTicks(80);
+        assertEquals(0, count(alex, Material.DIAMOND));
+        assertFalse(plugin.party().isOn());
+
+        write("config.yml", good);
+        assertFalse(plugin.isHeld());
+        untilTrue(() -> count(alex, Material.DIAMOND) == 1);
+        assertTrue(plugin.party().isOn());
+        assertEquals(1, plugin.votes().find("Steve").waiting().size());
+    }
+
+    @Test
+    void aFileThatIsNotUtf8StopsNothing() throws Exception {
+        byte[] old = "party: { votes: 7 } # Pi\u00f1ata\n".getBytes(StandardCharsets.ISO_8859_1);
+        restart(() -> Files.write(plugin.getDataPath().resolve("config.yml"), old));
+        assertFalse(plugin.isHeld());
+        assertEquals(7, plugin.settings().goal);
+    }
+
+    @Test
+    void brokenTextsStopNothing() throws Exception {
+        restart(() -> Files.writeString(plugin.getDataPath().resolve("messages.yml"), "prefix: \"a"));
+        assertFalse(plugin.isHeld());
+    }
+
+    @Test
+    void typosAndSingleValues() {
+        assertEquals(0, problems("party: { schedule: 'sat 18:00' }\nvotes: { rewards: diamond, milestones: { 10: 'diamond 5' } }\nhit: { items: stick }",
+                "pig: { mob: pig, hits: '40', tricks: { teleport: 8% }, rewards: { hit: diamond } }"));
+        for (String config : List.of("party: { vots: 5 }", "partie: {}", "party: 20", "party: { schedule: 'sat 25:00' }", "votes: { milestones: { ten: diamond } }",
+                "visibility: { enabled: maybe }", "votes: { rewards: { giv: diamond } }")) {
+            assertEquals(1, problems(config, "pig: { mob: pig }"), config);
+        }
+        for (String pinata : List.of("hitz: 5", "hits: many", "size: 99", "hologram: { scal: 2 }", "tricks: { fly: 3 }", "tricks: { jump: { distance: 3 } }",
+                "rewards: { lasthit: diamond }", "rewards: { top: diamond }", "hit-sound: block.sand.brek", "candy: [cokie]", "glow: rainbw", "carpet: bleu")) {
+            assertEquals(1, problems("", "pig: { mob: pig, " + pinata + " }"), pinata);
+        }
+        assertEquals(1, problems("", "pig: { size: 2 }"));
+        assertEquals(1, problems("", "Pig: { mob: pig }\npig: { mob: cow }"));
+    }
+
+    private static int problems(String config, String pinatas) {
+        List<String> problems = new ArrayList<>();
+        new Settings(YamlConfiguration.loadConfiguration(new StringReader(config)), YamlConfiguration.loadConfiguration(new StringReader(pinatas)), problems);
+        return problems.size();
+    }
+
+    @Test
+    void textsThatAreNotThere() throws IOException {
+        assertEquals(List.of(), plugin.problems());
+        write("messages.yml", "onne: hi\nvote: { one: { chat: hi, sound: entity.player.levlup }, two: { a: b }, thanks: { action-bar: hi } }\nstarted: { title: hi }");
+        assertEquals(4, plugin.problems().size(), plugin.problems().toString());
+        write("places.yml", "arena: { world: wrold, at: 1 2 3 }\nhall: { world: world, at: 1 2 }");
+        assertEquals(5, plugin.problems().size(), plugin.problems().toString());
+        assertEquals(1, plugin.places().missing().size());
+    }
+
+    @Test
+    void addingAPlaceLeavesTheOthersAlone() throws IOException {
+        Files.writeString(plugin.getDataPath().resolve("places.yml"), """
+                # in the middle of the town
+                arena:
+                  world: world
+                  at: 1 2 3
+                hall: # not finished
+                  world: world
+                  at: 1 2
+                """);
+        PlayerMock admin = server.addPlayer("Admin");
+        admin.setOp(true);
+        admin.performCommand("pinota place add new 5");
+        String now = file("places.yml");
+        for (String part : List.of("# in the middle of the town", "arena:", "hall:", "# not finished", "new:")) assertTrue(now.contains(part), now);
+        assertEquals(List.of("arena", "new"), plugin.places().names());
+    }
+
+    @Test
+    void whatIsNotUnderstoodChangesNothing() {
+        PlayerMock admin = server.addPlayer("Admin");
+        admin.setOp(true);
+        admin.performCommand("pinota place add arena 12");
+        Places.Place before = plugin.places().get("arena");
+        admin.teleport(new Location(admin.getWorld(), 500, 70, 500));
+        for (String command : List.of("place tp arena", "place add arena 1o", "place arena")) admin.performCommand("pinota " + command);
+        assertEquals(before, plugin.places().get("arena"));
+        admin.performCommand("pinota place delete arena");
+        assertNull(plugin.places().get("arena"));
+
+        vote("Alex");
+        for (String command : List.of("month set Alex 1o", "month set Alex", "vote Alex 1o", "setvotes 1o", "month rset Alex")) admin.performCommand("pinota " + command);
+        server.getScheduler().performTicks(5);
+        assertEquals(1, plugin.votes().find("Alex").votesIn(plugin.votes().month()));
+        assertEquals(1, plugin.votes().counter());
+        admin.performCommand("pinatavisibility hied");
+        assertFalse(plugin.hidden().wants(admin));
+    }
+
+    @Test
+    void aRewardForAPinataWithCapitals() throws IOException {
+        write("pinatas.yml", "# mine\nFrog:\n  mob: frog   # jumps\n  hits: 40\n");
+        assertTrue(new RewardCommand(plugin).addLine("pinatas.yml", "Frog.rewards.top.1", "50% diamond"));
+        assertEquals("# mine\nFrog:\n  mob: frog   # jumps\n  hits: 40\n  rewards:\n    top:\n      1:\n        - \"50% diamond\"\n", file("pinatas.yml"));
+        assertTrue(plugin.reload());
+        PinataType frog = plugin.settings().type("frog");
+        assertEquals(40, frog.hits().base());
+        assertEquals(1, frog.prizes().top().size());
     }
 
     @Test

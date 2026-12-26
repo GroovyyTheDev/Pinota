@@ -9,12 +9,9 @@ import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.YamlConfiguration;
 
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 /**
  * The texts in messages.yml. One is a line for the chat, or a section with any of chat, title, subtitle, actionbar and
@@ -24,17 +21,28 @@ public final class Messages {
 
     private static final Title.Times TIMES = Title.Times.times(Duration.ZERO, Duration.ofMillis(2500), Duration.ofMillis(500));
 
+    private static final List<String> PARTS = List.of("chat", "title", "subtitle", "actionbar", "sound");
+
     private final YamlConfiguration bundled;
     private volatile YamlConfiguration file;
 
-    Messages(PinotaPlugin plugin) {
-        bundled = YamlConfiguration.loadConfiguration(new InputStreamReader(
-                Objects.requireNonNull(plugin.getResource("messages.yml")), StandardCharsets.UTF_8));
+    Messages() {
+        bundled = PinotaPlugin.bundled("messages.yml");
         file = bundled;
     }
 
     /** Texts that are not in the file, because it is from an older version, come from the bundled one. */
-    void use(YamlConfiguration messages) {
+    void use(YamlConfiguration messages, List<String> problems) {
+        for (String key : messages.getKeys(true)) {
+            int dot = key.lastIndexOf('.');
+            String parent = key.substring(0, Math.max(0, dot));
+            String name = key.substring(dot + 1);
+            boolean known = bundled.isSet(key) || bundled.isSet(parent) && PARTS.contains(name);
+            // below something unknown everything is unknown, and one line is enough
+            if (!known && (parent.isEmpty() || bundled.isSet(parent))) problems.add("messages.yml: " + key + ": there is no such text");
+            String wrong = known && name.equals("sound") ? Read.wrongSound(messages.getString(key, "")) : null;
+            if (wrong != null) problems.add("messages.yml: " + key + ": " + wrong);
+        }
         messages.setDefaults(bundled);
         file = messages;
     }

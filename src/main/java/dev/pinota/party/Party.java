@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
 import java.util.stream.Collectors;
 
 /**
@@ -46,7 +47,8 @@ public final class Party {
     private final Hidden hidden;
     private final Map<UUID, Pinata> pinatas = new ConcurrentHashMap<>();
     private final Deque<Request> waiting = new ArrayDeque<>();
-    private final BossBar countdownBar = BossBar.bossBar(Component.empty(), 1, BossBar.Color.PINK, BossBar.Overlay.NOTCHED_10);
+    /** A new one each time, because the server never takes someone who leaves off a bar. */
+    private @Nullable BossBar countdownBar;
     private @Nullable ScheduledTask countdown;
     private volatile boolean on;
     /** Where this party is. */
@@ -68,7 +70,7 @@ public final class Party {
     public void begin() {
         for (int i = plugin.votes().remembered(WAITING); i > 0; i--) waiting.add(new Request(null, null, false));
         planNext();
-        Bukkit.getGlobalRegionScheduler().runAtFixedRate(plugin, task -> second(), 20, 20);
+        Bukkit.getGlobalRegionScheduler().runAtFixedRate(plugin, task -> everySecond(), 20, 20);
     }
 
     /** After a reload the times can be others. */
@@ -80,7 +82,7 @@ public final class Party {
         return ZonedDateTime.now(plugin.settings().timeZone);
     }
 
-    private void second() {
+    private void everySecond() {
         hidden.keep();
         ZonedDateTime planned = next;
         if (planned != null && !now().isBefore(planned)) {
@@ -111,7 +113,7 @@ public final class Party {
 
     private void tryNext() {
         Request request = waiting.peek();
-        if (on || request == null || System.currentTimeMillis() < pauseUntil) return;
+        if (on || request == null || plugin.isHeld() || System.currentTimeMillis() < pauseUntil) return;
         Settings settings = plugin.settings();
         if (!request.now && Bukkit.getOnlinePlayers().size() < settings.minPlayers) {
             if (!told) plugin.messages().send(Messages.everyone(), "party.waiting", "players", settings.minPlayers);
@@ -168,8 +170,8 @@ public final class Party {
             return;
         }
         Settings settings = plugin.settings();
-        countdownBar.color(settings.barColor == null ? BossBar.Color.PINK : settings.barColor);
-        countdownBar.overlay(settings.barStyle);
+        BossBar bar = BossBar.bossBar(Component.empty(), 1, settings.barColor == null ? BossBar.Color.PINK : settings.barColor, settings.barStyle);
+        countdownBar = bar;
         int[] at = {seconds};
         countdown = Bukkit.getGlobalRegionScheduler().runAtFixedRate(plugin, task -> {
             if (at[0] == 0) {
@@ -179,16 +181,24 @@ public final class Party {
                 spots.forEach(spot -> appear(spot, TRIES, party));
                 return;
             }
-            countdownBar.name(plugin.messages().component("party.countdown-bar", "seconds", at[0]));
-            countdownBar.progress((float) at[0] / seconds);
-            Bukkit.getOnlinePlayers().stream().filter(this::seesBar).forEach(player -> player.showBossBar(countdownBar));
+            bar.name(plugin.messages().component("party.countdown-bar", "seconds", at[0]));
+            bar.progress((float) at[0] / seconds);
+            Bukkit.getOnlinePlayers().stream().filter(this::seesBar).forEach(player -> player.showBossBar(bar));
             if (at[0] == seconds || at[0] <= 5) plugin.messages().send(audience(), "party.countdown", "seconds", at[0]);
             at[0]--;
         }, 1, 20);
     }
 
     private void hideCountdown() {
-        Bukkit.getOnlinePlayers().forEach(player -> player.hideBossBar(countdownBar));
+        BossBar bar = countdownBar;
+        if (bar == null) return;
+        countdownBar = null;
+        Bukkit.getOnlinePlayers().forEach(player -> player.hideBossBar(bar));
+    }
+
+    /** The server keeps someone who left as long as there is a bar for them. */
+    void quit(Player player) {
+        pinatas.values().forEach(pinata -> pinata.quit(player));
     }
 
     /** Looks for room at a place. If there is none, the pinata appears right in the middle. */
@@ -200,23 +210,31 @@ public final class Party {
             gone(party);
             return;
         }
-        at.getWorld().getChunkAtAsync(at).thenAccept(chunk -> Bukkit.getRegionScheduler().execute(plugin, at, () -> {
-            Location room = place.inAir() ? (Places.isFree(at.getBlock()) ? at : null) : Places.ground(at);
-            if (room == null && tries > 0) {
-                Bukkit.getGlobalRegionScheduler().execute(plugin, () -> appear(spot, tries - 1, party));
-                return;
+        at.getWorld().getChunkAtAsync(at).whenComplete((chunk, problem) -> Bukkit.getRegionScheduler().execute(plugin, at, () -> {
+            Location room = null;
+            Pinata pinata = null;
+            try {
+                room = place.inAir() ? (Places.isFree(at.getBlock()) ? at : null) : place.ground(at);
+                if (room != null || tries == 0) pinata = Pinata.appear(plugin, type, room == null ? at : room);
+            } catch (RuntimeException e) { // another plugin can fail when a mob appears, and the party must not hang then
+                plugin.getLogger().log(Level.SEVERE, "A pinata could not appear at " + place.name(), e);
             }
-            Pinata pinata = Pinata.appear(plugin, type, room == null ? at : room);
+            boolean again = room == null && tries > 0;
+            Pinata made = pinata;
             Bukkit.getGlobalRegionScheduler().execute(plugin, () -> {
-                if (pinata == null) {
+                if (again) {
+                    appear(spot, tries - 1, party);
+                    return;
+                }
+                if (made == null) {
                     plugin.getLogger().warning("The server does not let a " + type.mob().getKey().getKey() + " appear at " + place.name()
                             + ". Monsters need a difficulty other than peaceful.");
                     gone(party);
                 } else if (party != number || !on) { // stopped in the meantime
-                    pinata.removeSoon();
+                    made.removeSoon();
                 } else {
-                    pinatas.put(pinata.id(), pinata);
-                    plugin.messages().send(audience(), "party.spawn", describe(pinata));
+                    pinatas.put(made.id(), made);
+                    plugin.messages().send(audience(), "party.spawn", describe(made));
                 }
             });
         }));
@@ -256,8 +274,13 @@ public final class Party {
         hidden.worlds(worlds);
     }
 
-    /** Ends everything, and those that were waiting too. */
-    public void stop() {
+    /**
+     * Ends everything, and those that were waiting too.
+     *
+     * @return false if there was nothing
+     */
+    public boolean stop() {
+        boolean any = on || !waiting.isEmpty();
         waiting.clear();
         if (countdown != null) countdown.cancel();
         countdown = null;
@@ -266,6 +289,7 @@ public final class Party {
         pinatas.clear();
         over();
         pauseUntil = 0;
+        return any;
     }
 
     /** When the plugin stops. The party is still owed then. */

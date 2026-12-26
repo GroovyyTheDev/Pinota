@@ -15,6 +15,7 @@ llama:
   speed: 1.4             # 0 to stand still
   range: 20              # how far it runs from where it appeared
   shy: 8                 # how close players have to be to make it run
+  move-every: 15         # ticks between two moves
 
   glow: rainbow          # rainbow, random, off, or a colour such as gold. On Folia it is always white
   particles: firework 3  # what circles around it and how many. none for nothing
@@ -40,6 +41,7 @@ llama:
     align: center        # center, left or right
     facing: center       # center turns to everyone, vertical only sideways, fixed never
     distance: 48         # from how many blocks away it can be seen
+    width: 1000          # in pixels. Longer lines are broken
     item: none           # an item that spins above the text, such as cake
 
   # After a hit it may do one of these. The numbers are chances in percent, 0 is never.

@@ -1,5 +1,39 @@
 # Changelog
 
+## 1.1.0
+
+Rewards
+- A milestone could be paid twice, or not at all, if a vote came in just after joining or with `max-waiting`
+- Votes that waited could be paid again after each restart while `votes.db` could not be written
+- Rewards that fall on the ground are safe from hoppers and mobs, and nobody loses one by leaving in the same moment
+- Rewards that waited were not paid to players who joined on the death screen
+- Many commands of rewards are spread over a few ticks
+
+Files
+- Typos, settings that are not there and values that make no sense are named, with the file they are in
+- A list with one entry can be written without the list
+- A broken file at the start no longer loses votes. They count, and their rewards wait until it is fixed
+- `/pinota reward` and `/pinota place` leave comments and everything else in a file alone
+- `/pinota reward` replaced a pinata with capitals in its name
+- A full disk no longer leaves an empty file, and votes are saved again as soon as there is space
+- Copies made with `/pinota backup` no longer push out the daily ones, and an old one that cannot be deleted no longer stops new ones
+
+Parties
+- Pinatas cannot be taken away in boats or through portals, and lightning does not end a party with a pig
+- Hits by hand do not count through walls, and a thrown item counts as itself for `hit.items`
+- Hits of players with Weakness count
+- In a tall box, pinatas appear on the ground and not on the roof
+- Hits send less, a rainbow carpet makes no sound, and hiding players is spread over a second
+- Players who left during a countdown stayed in memory
+
+Commands
+- `/pinota place delete` moved a place. Now it removes it, and words and numbers that make no sense change nothing
+- `/pinota stop` and `/pinota votes` say so when there is no party or no such voter
+- Texts that work for any number
+
+New
+- [Statistics](README.md#statistics) for the website. `stats: false` turns them off
+
 ## 1.0.0
 
 The first public release.

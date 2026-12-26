@@ -49,3 +49,6 @@ votes:
     10: ["diamond 5"]
     50: ["diamond_block 2", "golden_apple 3"]
     100: ["netherite_ingot"]
+
+# Counts this server, its players and versions for the website of Pinota. The README says what is sent. false turns it off.
+stats: true

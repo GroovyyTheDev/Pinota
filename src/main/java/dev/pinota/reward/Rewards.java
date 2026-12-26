@@ -1,29 +1,47 @@
 package dev.pinota.reward;
 
 import dev.pinota.PinotaPlugin;
+import dev.pinota.Reader;
 import org.bukkit.entity.Player;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** A list of rewards. They are rolled from the first to the last, each by itself. */
 public record Rewards(List<Reward> list) {
 
     public static final Rewards NONE = new Rewards(List.of());
 
-    /** @param problems gets a line for everything that is wrong, and the rest is used */
-    public static Rewards read(List<?> entries, String path, List<String> problems) {
+    /** Each entry that is wrong is named, and the rest is used. */
+    public static Rewards read(Reader file, String key) {
         List<Reward> rewards = new ArrayList<>();
-        for (Object entry : entries) {
+        for (Object entry : file.list(key)) {
             try {
                 rewards.add(Reward.read(entry));
             } catch (NumberFormatException e) {
-                problems.add(path + ": the chance of " + entry + " is not a number");
+                file.problem(key, "the chance of " + entry + " is not a number");
             } catch (IllegalArgumentException e) {
-                problems.add(path + ": " + e.getMessage());
+                file.problem(key, e.getMessage());
             }
         }
         return rewards.isEmpty() ? NONE : new Rewards(List.copyOf(rewards));
+    }
+
+    /** Rewards below numbers, such as those of milestones and of ranks. */
+    public static Map<Integer, Rewards> readNumbered(Reader file, String key) {
+        Map<Integer, Rewards> read = new HashMap<>();
+        Reader below = file.below(key);
+        if (below == null) {
+            if (file.value(key) != null) file.problem(key, "it needs numbers with rewards below it, such as 1: [\"diamond 3\"]");
+            return read;
+        }
+        for (String number : below.keys()) {
+            if (number.matches("[1-9]\\d{0,8}")) read.put(Integer.parseInt(number), read(below, number));
+            else below.problem(number, "it is not a number from 1");
+        }
+        return read;
     }
 
     /** @param values names and values for commands, such as "player", "Steve" */
@@ -41,13 +59,11 @@ public record Rewards(List<Reward> list) {
         }
     }
 
-    /** Commands that are not for one player. Items are nothing here. */
-    public void run(PinotaPlugin plugin, Object... values) {
+    /** Only the commands. A player who has left by now cannot get items. */
+    public void run(PinotaPlugin plugin, Player player, Object... values) {
         for (Reward reward : list) {
             List<Prize> won = reward.roll();
-            for (Prize prize : won) {
-                if (prize.item() == null) Prize.run(plugin, prize.command(), values);
-            }
+            for (Prize prize : won) prize.run(plugin, player, values);
             if (reward.stop() && !won.isEmpty()) return;
         }
     }

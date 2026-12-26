@@ -9,11 +9,11 @@ A pinata appears, everyone hits it, sweets fly out, and it runs, kicks and jumps
 
 ![Three players hit a pinata with a hologram above it, and sweets fly out](docs/party.png)
 
-- **Ready.** Put the jar in `plugins` and use `/pinota start`. Votes count as soon as a vote plugin such as NuVotifier is there.
-- **Easy.** A reward is one line: `"25% diamond 3"`. Or hold an item and use `/pinota reward`.
-- **Yours.** Any mob can be a pinata, with its own size, colours, tricks and rewards, and a hologram above it with the hits left, the time and who leads.
-- **Safe.** Votes of players who are away wait for them, and a party that a crash cuts off starts again.
-- **Light.** The work of a party is small, and players with slow computers can hide the crowd with `/pinatavisibility`. It sends nothing anywhere.
+- Put the jar in `plugins` and use `/pinota start`. Votes count as soon as a vote plugin such as NuVotifier is there.
+- A reward is one line: `"25% diamond 3"`. Or hold an item and use `/pinota reward`.
+- Any mob can be a pinata, with its own size, colours, tricks and rewards, and a hologram above it with the hits left, the time and who leads.
+- Votes of players who are away wait for them, and a party that a crash cuts off starts again.
+- Players with slow computers can hide the crowd with `/pinatavisibility`.
 
 ## Install
 
@@ -63,14 +63,20 @@ See [Configuration](docs/CONFIGURATION.md) for everything: schedules, places, tr
 
 | 40 players online | No party | A pinata is out | Everyone hits it |
 | --- | --- | --- | --- |
-| Time for a tick | 2.3 ms | 2.4 ms | 3.7 ms |
-| Sent to each player | 0.2 KB/s | 1.7 KB/s | 8.9 KB/s |
+| Time for a tick | 1.7 ms | 1.8 ms | 3.0 ms |
+| Sent to each player | 0.2 KB/s | 1.4 KB/s | 7.7 KB/s |
 
 A server has 50 ms for each tick. By itself, a hit takes about 0.02 ms and a vote 0.02 to 0.03 ms, with rewards, texts and everything else. Votes are saved on a thread of their own, so the disk never holds up a tick. The hologram rides on the pinata, so moving it sends nothing. However many players hit at once, the bar and the hologram change at most four times a second, a hit makes a sound at most ten times a second, and no more than 30 sweets fly around until it breaks.
 
 If your players have slow connections, `animation: 0` in `config.yml` stops the moving colours, which are most of what is sent while nobody hits it.
 
-<sub>On Paper 1.21.11 with a 1.5 GB heap, on a cloud server with 4 cores that ran the players too: the average tick of 10 seconds, as the median of four runs with three parties each, with 40 players who stand around the pinata, hit it 1.7 times a second and view 3 chunks. Hits and votes are medians of 2000. Run it yourself: build `bench` with `./gradlew :bench:jar`, put it next to Pinota and use `/pinotabench`.</sub>
+<sub>On Paper 1.21.11 with a 1.5 GB heap, on a cloud server with 4 cores that ran the players too: the average tick of 8 seconds, as the median of three runs with two parties each, with 40 players who stand around the pinata, hit it 1.7 times a second and view 3 chunks. Hits and votes are medians of 2000, measured with 1.0.0. Run it yourself: build `bench` with `./gradlew :bench:jar`, put it next to Pinota and use `/pinotabench`.</sub>
+
+## Statistics
+
+Every 30 minutes Pinota sends its version and those of Minecraft and Java, the server software, how many players are online, whether there is a vote plugin, PlaceholderAPI, a schedule, places and pinatas of your own, and a random-looking number that tells servers apart. No names of players or worlds, and the address of the server is not stored. It shows how many servers use Pinota and what is worth working on. `stats: false` in `config.yml` turns it off, and so does turning off bStats for the whole server.
+
+Where to send it is in [`docs/stats-address.txt`](docs/stats-address.txt), which Pinota reads once a day. While that file is empty, nothing is sent.
 
 ## For developers
 

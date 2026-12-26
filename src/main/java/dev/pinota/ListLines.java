@@ -18,22 +18,28 @@ final class ListLines {
     /** @return the text with the entry in it, or null if the list is not written in a way this can change */
     static @Nullable String add(String text, String path, String entry) {
         List<String> lines = new ArrayList<>(text.lines().toList());
+        String quoted = entry.contains("\"") || entry.contains("\\") ? "'" + entry.replace("'", "''") + "'" : '"' + entry + '"';
+        String[] keys = path.split("\\.");
         int at = -1;
-        for (String key : path.split("\\.")) {
-            at = find(lines, at, key);
-            if (at < 0) return null;
+        for (int i = 0; i < keys.length; i++) {
+            int next = find(lines, at, keys[i]);
+            if (next < 0) {
+                if (at >= 0 && !hasLinesBelow(value(lines.get(at)))) return null;
+                insert(lines, at, List.of(keys).subList(i, keys.length), quoted);
+                return finish(text, lines, path, entry);
+            }
+            at = next;
         }
         String line = lines.get(at);
         int colon = line.indexOf(':', indent(line));
-        String value = line.substring(colon + 1).trim();
-        String quoted = entry.contains("\"") || entry.contains("\\") ? "'" + entry.replace("'", "''") + "'" : '"' + entry + '"';
+        String value = value(line);
         if (value.startsWith("[")) {
             int open = line.indexOf('[', colon);
             int close = end(line, open);
             if (close < 0) return null;
             boolean empty = line.substring(open + 1, close).isBlank();
             lines.set(at, line.substring(0, close).stripTrailing() + (empty ? "" : ", ") + quoted + line.substring(close));
-        } else if (value.isEmpty() || value.startsWith("#")) {
+        } else if (hasLinesBelow(value)) {
             int last = at;
             String before = " ".repeat(indent(line) + 2);
             for (int i = at + 1; i < lines.size(); i++) {
@@ -48,8 +54,43 @@ final class ListLines {
         } else {
             return null;
         }
-        String changed = String.join("\n", lines) + "\n";
-        return isRight(text, changed, path, entry) ? changed : null;
+        return finish(text, lines, path, entry);
+    }
+
+    private static @Nullable String finish(String before, List<String> lines, String path, String entry) {
+        String end = before.contains("\r\n") ? "\r\n" : "\n";
+        String changed = String.join(end, lines) + end;
+        return isRight(before, changed, path, entry) ? changed : null;
+    }
+
+    private static String value(String line) {
+        return line.substring(line.indexOf(':', indent(line)) + 1).trim();
+    }
+
+    private static boolean hasLinesBelow(String value) {
+        return value.isEmpty() || value.startsWith("#");
+    }
+
+    /** Writes sections that are not there yet, one below the other, behind the last line of the one they belong to. */
+    private static void insert(List<String> lines, int parent, List<String> keys, String quoted) {
+        int above = parent < 0 ? -1 : indent(lines.get(parent));
+        int level = -1;
+        int last = parent;
+        for (int i = parent + 1; i < lines.size(); i++) {
+            String line = lines.get(i);
+            if (isEmpty(line)) continue;
+            if (indent(line) <= above) break;
+            if (level < 0) level = indent(line);
+            last = i;
+        }
+        if (level < 0) level = parent < 0 ? 0 : above + 2;
+        List<String> added = new ArrayList<>();
+        for (String key : keys) {
+            added.add(" ".repeat(level) + key + ":");
+            level += 2;
+        }
+        added.add(" ".repeat(level) + "- " + quoted);
+        lines.addAll(last + 1, added);
     }
 
     /** Whether only this entry is new. */
