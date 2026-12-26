@@ -63,10 +63,10 @@ See [Configuration](docs/CONFIGURATION.md) for everything: schedules, places, tr
 
 | 40 players online | No party | A pinata is out | Everyone hits it |
 | --- | --- | --- | --- |
-| Time for a tick | 1.7 ms | 1.8 ms | 3.0 ms |
-| Sent to each player | 0.2 KB/s | 1.4 KB/s | 7.7 KB/s |
+| Time for a tick | 1.8 ms | 1.9 ms | 2.9 ms |
+| Sent to each player | 0.2 KB/s | 1.4 KB/s | 5.5 KB/s |
 
-A server has 50 ms for each tick. By itself, a hit takes about 0.02 ms and a vote 0.02 to 0.03 ms, with rewards, texts and everything else. Votes are saved on a thread of their own, so the disk never holds up a tick. The hologram rides on the pinata, so moving it sends nothing. However many players hit at once, the bar and the hologram change at most four times a second, a hit makes a sound at most ten times a second, and no more than 30 sweets fly around until it breaks.
+A server has 50 ms for each tick. By itself, a hit takes about 0.02 ms and a vote 0.02 to 0.03 ms, with rewards, texts and everything else. Votes are saved on a thread of their own, so the disk never holds up a tick. The hologram rides on the pinata, so moving it sends nothing. However many players hit at once, the bar and the hologram change at most four times a second, a hit makes a sound at most ten times a second, and no more than 15 sweets fly around until it breaks.
 
 If your players have slow connections, `animation: 0` in `config.yml` stops the moving colours, which are most of what is sent while nobody hits it.
 

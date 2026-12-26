@@ -60,7 +60,7 @@ public final class Pinata {
     private static final int STEP = 5;
     private static final int BAR_TICKS = 20;
     /** Sweets that fly around at the same time. Many players hit it many times a second. */
-    private static final int MOST_SWEETS = 30;
+    private static final int MOST_SWEETS = 15;
     /** Between two sounds of a hit. More of them are one loud noise, and everyone gets each. */
     private static final long SOUND_NANOS = 95_000_000;
     /** Between two answers to someone who may not hit it. */

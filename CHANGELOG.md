@@ -23,7 +23,7 @@ Parties
 - Hits by hand do not count through walls, and a thrown item counts as itself for `hit.items`
 - Hits of players with Weakness count
 - In a tall box, pinatas appear on the ground and not on the roof
-- Hits send less, a rainbow carpet makes no sound, and hiding players is spread over a second
+- Hits send less and at most 15 sweets fly around instead of 30, a rainbow carpet makes no sound, and hiding players is spread over a second
 - Players who left during a countdown stayed in memory
 
 Commands
