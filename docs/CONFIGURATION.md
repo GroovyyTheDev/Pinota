@@ -1,6 +1,6 @@
 # Configuration
 
-Pinota has four files in `plugins/Pinota`:
+Pinota has four files and a folder in `plugins/Pinota`:
 
 | File | What is in it |
 | --- | --- |
@@ -8,8 +8,9 @@ Pinota has four files in `plugins/Pinota`:
 | `pinatas.yml` | the pinatas: looks, hits, tricks and rewards |
 | `messages.yml` | every text, title and sound |
 | `places.yml` | where pinatas appear. `/pinota place` writes it |
+| `menus` | the [menu](#menus) of `/pinota menu`, and your own |
 
-After a change, use `/pinota reload`. It lists every setting that is not there or makes no sense, in the chat and in the console. When a file cannot be read at all, it says in which line, and everything stays as it was. If that happens while the server starts, votes still count, and their rewards wait until the file is fixed and read again. A setting that is not in a file has its default, so you can delete what you do not need.
+After a change, use `/pinota reload`. It lists every setting that is not there or makes no sense, in the chat and in the console. When a file cannot be read at all, it says in which line, and everything stays as it was. If `config.yml`, `pinatas.yml` or `places.yml` is broken when the server starts, votes still count, and their rewards wait until the file is fixed and read again. A setting that is not in a file has its default, so you can delete what you do not need.
 
 Votes are in `votes.db`. Do not edit it while the server runs. A copy for each of the last 7 days is in `backups`, and `/pinota backup` makes one right away, of which the last 7 stay too. To go back to one, stop the server, delete `votes.db`, `votes.db-wal` and `votes.db-shm`, and put the copy there as `votes.db`.
 
@@ -187,6 +188,19 @@ Sites only send names, so votes belong to a name. Someone who changes theirs sta
 
 Some sites send the same vote twice. If the time the site wrote on it is the same, the second one does not count.
 
+### Links and reminders
+
+```yaml
+votes:
+  links: ["https://example.com/vote", "https://example.org/server/1"]
+  remind-every: 30
+  remind-after: 24
+```
+
+`links` are the sites to vote on. `/pinota links` and the menu show them, and a click opens one.
+
+With `remind-every: 30`, all players who have not voted in the last 24 hours (`remind-after`) read every 30 minutes that they can vote, with the links below it. The text is `vote.reminder` in `messages.yml`. A rank with the permission `pinota.remind` set to `false` is left alone.
+
 ## Hits
 
 Hits by hand, with arrows and with everything that can be thrown count, but none by hand through a wall. With `hit.items`, a thrown item counts as itself, so add `snowball` if snowballs are fine.
@@ -207,6 +221,89 @@ vote:
 
 Leave a text empty to turn it off.
 
+## Menus
+
+Every file in `plugins/Pinota/menus` is a menu. `pinota.yml` opens with `/pinota menu`. Add as many as you like: `top.yml` is an example, and opens with `[menu] top` on an item.
+
+They are written like the menus of DeluxeMenus, so most items can be copied over.
+
+```yaml
+menu_title: "<gradient:hotpink:gold>Parties"
+size: 27          # 9, 18, 27, 36, 45 or 54
+
+items:
+  party:
+    material: firework_rocket
+    slot: 13
+    display_name: "&6Next party"
+    lore: ["&7{party_votes} of {party_goal} votes"]
+  # two looks of one item: the first one that a player can see is shown
+  chest: { material: chest, slot: 15, display_name: "&aVIP chest", click_commands: "[player] kit vip", view_requirement: { requirements: { vip: { type: has permission, permission: my.vip } } } }
+  locked: { material: gray_dye, slot: 15, display_name: "&cVIP chest", lore: ["&7Locked"] }
+  filler: { material: black_stained_glass_pane, slots: 0-26, display_name: " " }   # the last one
+```
+
+If two items want the same slot, the one higher up in the file gets it, so an item that fills the menu has to stay at the end. `/pinota reload` names items that never show because of another one.
+
+A slot is a number, counted from 0 at the top left. Write one (`13`), some of them (`0-8`) or a list (`["10-16", "19-25", 31]`). An open menu follows what changes, such as votes, a permission or a placeholder, once a second.
+
+### Top voters and pages
+
+`voters` fills its `slots` with those who have the most votes this month, up to 100 of them:
+
+```yaml
+voters:
+  slots: ["10-16", "19-25"]
+  material: head-{voter}
+  display_name: "&6{rank}. &f{voter}"
+  lore: ["&7Votes: &f{voter_votes}"]
+```
+
+When all the slots are full, the menu gets another page by itself, so it needs an item with `[next]` and one with `[previous]`. They only show when there is a page to go to. An item with a `page` makes more pages too.
+
+### Items
+
+| Setting | What it does |
+| --- | --- |
+| `material` | An item, `head-<player>`, or `basehead-<texture>` for a head from a website |
+| `slot`, `slots` | Where it is |
+| `page` | Only on this page. Without this, on all of them |
+| `priority` | If several items want a slot, the one with the lowest number that can be seen gets it. Those without a number come last, in the order of the file. The `voters` come before all of them |
+| `display_name`, `lore`, `amount`, `glow` | How it looks |
+| `model_data`, `item_model` | For resource packs |
+| `view_requirement` | Who can see it |
+| `click_requirement` | Who can click it, with `deny_commands` for the others |
+| `click_commands` | What every click does. Also `left_`, `right_`, `shift_left_`, `shift_right_` and `middle_click_commands` |
+
+### Clicks
+
+| Click | What it does |
+| --- | --- |
+| `[player] <command>`, `[console] <command>` | Runs a command as the player or the console |
+| `[message] <text>`, `[broadcast] <text>` | Writes to the player or to everyone |
+| `[sound] <sound> <volume> <pitch>` | Such as `ui.button.click 0.5 1` |
+| `[menu] <menu>`, `[close]` | Opens another menu, or closes this one |
+| `[next]`, `[previous]` | Goes to another page |
+
+The next click counts when the commands of the last one have run, so something for one use cannot be taken twice. That does not cover a `[console]` command that finishes its work later, for example after asking a database.
+
+In commands, do not use placeholders that players can choose, such as a nickname. One with spaces in it changes the command. `{player}` is safe.
+
+### Requirements
+
+```yaml
+view_requirement:
+  requirements:
+    rank: { type: has permission, permission: group.vip }
+    level: { type: ">=", input: "%player_level%", output: "10" }
+```
+
+All of them have to be met. The types are `has permission`, `string equals`, `string equals ignorecase`, `string contains`, `==`, `!=`, `>`, `>=`, `<` and `<=`. With a `!` in front, the ones in words are the other way around.
+
+### Values
+
+Everything in the table of [placeholders](#placeholders), without `pinota_`: `{votes_month}`, `{party_next}`, `{top_1_name}` and so on. They work without PlaceholderAPI. There are also `{player}`, `{page}` and `{pages}`, and `{rank}`, `{voter}` and `{voter_votes}` in `voters`. Placeholders of other plugins need PlaceholderAPI.
+
 ## Hiding other players
 
 A crowd around a pinata is hard work for some computers. With `/pinatavisibility hide` a player does not see the others while there is a party in their world, and Minecraft also takes them out of their player list for that time. The choice is remembered. `show`, `toggle` and `status` are there too, and `/pinota visibility` is the same.
@@ -218,6 +315,8 @@ Whom another plugin hides, such as vanished staff, stays hidden.
 | Command | What it does | Permission |
 | --- | --- | --- |
 | `/pinota` | what is going on, how far the next party is, your votes | `pinota.use` (everyone) |
+| `/pinota menu` | votes and parties in a [menu](#menus) | `pinota.use` |
+| `/pinota links` | where to vote | `pinota.use` |
 | `/pinota votes [player]`, `/pinota top` | votes of someone, and the most of this month | `pinota.use` |
 | `/pinatavisibility [hide\|show\|toggle\|status]` | hide other players during parties | `pinota.visibility` (everyone) |
 | `/pinota go` | teleport to the pinata | `pinota.go` (operators) |
@@ -250,4 +349,5 @@ With PlaceholderAPI:
 | `%pinota_party_votes%`, `%pinota_party_goal%`, `%pinota_party_left%` | votes for the next party, how many it takes, and how many are missing |
 | `%pinota_party_on%` | `true` while there is a party |
 | `%pinota_party_next%` | time until the next party of the schedule |
-| `%pinota_top_1_name%`, `%pinota_top_1_votes%` | the most votes this month, up to number 10 |
+| `%pinota_top_1_name%`, `%pinota_top_1_votes%` | the most votes this month, up to number 99 |
+| `%pinota_vote_links%` | how many sites there are to vote on |

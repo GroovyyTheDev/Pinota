@@ -1,0 +1,44 @@
+# Those with the most votes this month. It opens with "[menu] top", as in pinota.yml.
+
+menu_title: "Top voters this month"
+size: 45
+
+# One item for each of them, up to 100. When the slots are full, the menu gets another page.
+# Values: {rank} {voter} {voter_votes}
+voters:
+  slots: ["10-16", "19-25", "28-34"]
+  material: head-{voter}
+  display_name: "<#ffd068>{rank}. <white>{voter}"
+  lore:
+    - "<gray>Votes: <white>{voter_votes}"
+
+items:
+  nobody:
+    material: barrier
+    slot: 22
+    display_name: "<gray>Nobody has voted this month"
+    view_requirement:
+      requirements:
+        nobody: { type: string equals, input: "{top_1_name}", output: "-" }
+  # The arrows only show when there is a page to go to.
+  previous:
+    material: arrow
+    slot: 36
+    display_name: "<white>Previous page"
+    click_commands:
+      - "[previous]"
+      - "[sound] item.book.page_turn 0.5"
+  back:
+    material: oak_door
+    slot: 40
+    display_name: "<white>Back"
+    click_commands:
+      - "[menu] pinota"
+      - "[sound] ui.button.click 0.5"
+  next:
+    material: arrow
+    slot: 44
+    display_name: "<white>Next page"
+    click_commands:
+      - "[next]"
+      - "[sound] item.book.page_turn 0.5"

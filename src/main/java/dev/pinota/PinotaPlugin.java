@@ -1,12 +1,14 @@
 package dev.pinota;
 
 import dev.pinota.hooks.Placeholders;
+import dev.pinota.menu.Menus;
 import dev.pinota.party.Hidden;
 import dev.pinota.party.Party;
 import dev.pinota.party.PartyListener;
 import dev.pinota.party.Pinata;
 import dev.pinota.party.Places;
 import dev.pinota.reward.Commands;
+import dev.pinota.votes.Reminder;
 import dev.pinota.votes.VotePlugin;
 import dev.pinota.votes.Votes;
 import org.bukkit.Bukkit;
@@ -29,8 +31,12 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -50,6 +56,7 @@ public class PinotaPlugin extends JavaPlugin {
     private Places places;
     private Hidden hidden;
     private Commands commands;
+    private Menus menus;
     private Votes votes;
     private Party party;
 
@@ -63,6 +70,7 @@ public class PinotaPlugin extends JavaPlugin {
         places = new Places(this);
         hidden = new Hidden(this);
         commands = new Commands(this);
+        menus = new Menus(this);
         if (!reload()) hold();
         try {
             Files.createDirectories(getDataPath());
@@ -78,6 +86,7 @@ public class PinotaPlugin extends JavaPlugin {
         register("pinota", command);
         register("pinatavisibility", command.visibility());
         getServer().getPluginManager().registerEvents(new PartyListener(this), this);
+        getServer().getPluginManager().registerEvents(menus, this);
         if (getServer().getPluginManager().isPluginEnabled("PlaceholderAPI")) new Placeholders(this).register();
         hasVotePlugin = VotePlugin.listen(this, (name, site, stamp) -> {
             if (settings.listen) votes.vote(name, site, stamp);
@@ -88,6 +97,7 @@ public class PinotaPlugin extends JavaPlugin {
         Pinata.removeOldTeams();
         hidden.readAll();
         party.begin();
+        new Reminder(this).start();
         getServer().getAsyncScheduler().runAtFixedRate(this, task -> votes.backUpDaily(), 1, 60, TimeUnit.MINUTES);
         new Stats(this, () -> !held && settings.stats, this::uses).start();
     }
@@ -121,6 +131,7 @@ public class PinotaPlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         try {
+            if (menus != null) menus.closeAll();
             if (party != null) party.end();
             if (commands != null) commands.runAll();
         } finally {
@@ -140,8 +151,10 @@ public class PinotaPlugin extends JavaPlugin {
         YamlConfiguration pinatas = read("pinatas.yml", broken);
         YamlConfiguration texts = read("messages.yml", broken);
         YamlConfiguration spots = read("places.yml", broken);
+        Map<String, YamlConfiguration> newMenus = readMenus(broken);
         broken.forEach(getLogger()::severe);
-        if (config == null || pinatas == null || spots == null || texts == null && !first) {
+        // at the start, parties and rewards do not have to wait for texts and menus
+        if (config == null || pinatas == null || spots == null || !first && !broken.isEmpty()) {
             problems = broken;
             return false;
         }
@@ -152,6 +165,7 @@ public class PinotaPlugin extends JavaPlugin {
         places.use(spots, found);
         if (texts != null) messages.use(texts, found);
         else getLogger().severe("Until messages.yml is fixed, all texts are those that come with Pinota.");
+        menus.use(newMenus, found);
         // other plugins can still be about to load their worlds
         if (first) Bukkit.getGlobalRegionScheduler().runDelayed(this, task -> places.missing().forEach(getLogger()::warning), 100);
         else found.addAll(places.missing());
@@ -181,6 +195,21 @@ public class PinotaPlugin extends JavaPlugin {
     /** What the last reload found, one line for each mistake. */
     List<String> problems() {
         return problems;
+    }
+
+    private Map<String, YamlConfiguration> readMenus(List<String> broken) {
+        Path folder = getDataPath().resolve("menus");
+        // the one of the command is always there, and the other one is only an example
+        if (!Files.exists(folder)) saveResource("menus/top.yml", false);
+        Map<String, YamlConfiguration> menus = new TreeMap<>();
+        Set<String> files = new TreeSet<>(Set.of(Menus.MAIN + ".yml"));
+        String[] names = folder.toFile().list((where, name) -> name.endsWith(".yml"));
+        if (names != null) files.addAll(List.of(names));
+        for (String file : files) {
+            YamlConfiguration menu = read("menus/" + file, broken);
+            if (menu != null) menus.put(file.substring(0, file.length() - ".yml".length()).toLowerCase(Locale.ROOT), menu);
+        }
+        return menus;
     }
 
     static YamlConfiguration bundled(String name) {
@@ -274,6 +303,10 @@ public class PinotaPlugin extends JavaPlugin {
 
     public Commands commands() {
         return commands;
+    }
+
+    public Menus menus() {
+        return menus;
     }
 
     public Votes votes() {

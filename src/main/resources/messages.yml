@@ -12,6 +12,9 @@ vote:
   thanks: { sound: entity.player.levelup 1 1.25, actionbar: "<#66ff83>Thanks for your vote!" }
   back: "Thanks for voting while you were away! Votes with rewards for you: <#ffd068><count>"
   milestone: "<#66ff83><player></#66ff83> just gave their vote number <#ffd068><votes></#ffd068>!"
+  reminder: "You have not voted for a while. It helps the server, and there are rewards!"
+  links: "Vote here:"
+  link: "<gray> - <#52d3ff><u><link>"
 
 party:
   countdown:
@@ -76,6 +79,8 @@ places-line: "<gray> - <white><place>"
 no-places: "There are no places, so pinatas appear where the world spawns. Stand somewhere and use /pinota place add <name>."
 corner-set: "This is <#ffd068><corner></#ffd068>. With both, use /pinota place add <name> box."
 corners-missing: "Set two corners in the same world first, with /pinota place pos1 and pos2."
+no-links: "There are no sites to vote on yet."
+no-menu: "<#ff5484>This menu does not work. The console says why."
 no-pinata: "There is no pinata called <#ffd068><pinata></#ffd068>."
 reward-added: "Added <#ffd068><reward></#ffd068> to <list>."
 reward-hold: "Hold the item that you want to add."

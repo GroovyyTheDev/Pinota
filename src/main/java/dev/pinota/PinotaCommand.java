@@ -1,5 +1,6 @@
 package dev.pinota;
 
+import dev.pinota.menu.Menus;
 import dev.pinota.party.PinataType;
 import dev.pinota.party.Places;
 import dev.pinota.votes.Voter;
@@ -24,17 +25,21 @@ final class PinotaCommand implements TabExecutor {
 
     private static final List<String> VISIBILITY = List.of("hide", "show", "toggle", "status");
 
-    private static final List<String> FOR_ALL = List.of("votes", "top", "visibility");
+    private static final List<String> FOR_ALL = List.of("menu", "votes", "top", "links", "visibility");
     private static final List<String> FOR_ADMINS = List.of("start", "stop", "place", "reward", "vote", "setvotes", "month", "waiting", "backup", "reload", "help");
     /** Of the files, after a reload. More would fill the whole chat. */
     private static final int MOST_PROBLEMS = 8;
+    /** Of /pinota top. The menu has more. */
+    private static final int MOST_TOP = 10;
     /** Of one /pinota vote. */
     private static final int MOST_VOTES = 1000;
-    private static final Set<String> FOR_PLAYERS = Set.of("go", "reward");
+    private static final Set<String> FOR_PLAYERS = Set.of("menu", "go", "reward");
 
     private static final String[][] HELP = {
             {"/pinota", "what is going on, and how far the next party is"},
+            {"/pinota menu", "votes and parties in a menu"},
             {"/pinota votes [player], top", "who voted how often"},
+            {"/pinota links", "where to vote"},
             {"/pinota visibility [hide|show|toggle|status]", "hide other players during parties"},
             {"/pinota go", "teleport to the pinata"},
             {"/pinota start [pinata] [place]", "start a party"},
@@ -98,6 +103,13 @@ final class PinotaCommand implements TabExecutor {
         switch (what) {
             case "votes" -> votes(sender, args);
             case "top" -> top(sender);
+            case "menu" -> {
+                if (!plugin.menus().open((Player) sender, Menus.MAIN)) send(sender, "no-menu");
+            }
+            case "links" -> {
+                send(sender, plugin.settings().links.isEmpty() ? "no-links" : "vote.links");
+                plugin.votes().sendLinks(sender);
+            }
             case "visibility" -> {
                 return changeVisibility(sender, args.length < 2 ? "toggle" : args[1]);
             }
@@ -187,7 +199,7 @@ final class PinotaCommand implements TabExecutor {
     private void top(CommandSender sender) {
         List<Voter> top = plugin.votes().top();
         send(sender, top.isEmpty() ? "info.top-empty" : "info.top");
-        for (int i = 0; i < top.size(); i++) {
+        for (int i = 0; i < Math.min(top.size(), MOST_TOP); i++) {
             plugin.messages().line(sender, "info.top-line", "rank", i + 1, "player", top.get(i).name(), "votes", top.get(i).votesIn(plugin.votes().month()));
         }
     }

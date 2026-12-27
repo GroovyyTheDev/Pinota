@@ -10,6 +10,8 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.jetbrains.annotations.Nullable;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.DateTimeException;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -56,6 +58,12 @@ public final class Settings {
     public final int maxWaiting;
     public final int sayAfter;
     public final int backups;
+    /** Where to vote. */
+    public final List<String> links;
+    /** Minutes between two reminders to vote. 0 for none. */
+    public final int remindEvery;
+    /** Hours after a vote until a player is reminded again. */
+    public final double remindAfter;
     public final @Nullable Particle voteParticles;
     public final Rewards voteRewards;
     public final Map<Integer, Rewards> milestones;
@@ -99,6 +107,9 @@ public final class Settings {
         maxWaiting = file.whole("votes.max-waiting", 0, 0);
         sayAfter = file.whole("votes.say-after", 2, 0);
         backups = file.whole("votes.backups", 7, 0);
+        links = file.texts("votes.links").stream().filter(link -> isLink(file, link)).toList();
+        remindEvery = file.wholeOrStandard("votes.remind-every", 0, 0);
+        remindAfter = file.number("votes.remind-after", 24, 0, Integer.MAX_VALUE);
         voteParticles = file.particle("votes.particles", file.text("votes.particles", "happy_villager"));
         voteRewards = Rewards.read(file, "votes.rewards");
         milestones = Rewards.readNumbered(file, "votes.milestones");
@@ -120,6 +131,18 @@ public final class Settings {
             if (types.putIfAbsent(type.id(), type) != null) file.problem(name, "there is another one with this name, and only the first is used");
         }
         if (types.isEmpty()) problems.add("pinatas.yml: there is no pinata in it, so no party can start");
+    }
+
+    /** The game cannot send one that is not valid. */
+    private static boolean isLink(Reader file, String text) {
+        try {
+            URI link = new URI(text);
+            if (link.getHost() != null && link.getScheme().matches("(?i)https?")) return true;
+        } catch (URISyntaxException e) {
+            // it is named below
+        }
+        file.problem("votes.links", "'" + text + "' is not a link. One is https://example.com/vote");
+        return false;
     }
 
     private static ZoneId readZone(Reader file) {

@@ -21,6 +21,9 @@ permissions:
   pinota.use:
     description: See votes and the next party
     default: true
+  pinota.remind:
+    description: Be reminded to vote, if that is on in config.yml
+    default: true
   pinota.visibility:
     description: Hide other players during parties
     default: true

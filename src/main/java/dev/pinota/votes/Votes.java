@@ -4,6 +4,9 @@ import dev.pinota.Messages;
 import dev.pinota.PinotaPlugin;
 import dev.pinota.Settings;
 import dev.pinota.reward.Rewards;
+import net.kyori.adventure.audience.Audience;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.Particle;
 import org.bukkit.entity.Player;
@@ -44,6 +47,7 @@ public final class Votes {
     private static final String COUNTER = "party";
     private static final long SAME_VOTE_MILLIS = 600_000;
     private static final long TOP_MILLIS = 5000;
+    private static final int MOST_TOP = 100;
 
     private final PinotaPlugin plugin;
     private final Store store;
@@ -262,13 +266,20 @@ public final class Votes {
         return voter != null && System.currentTimeMillis() - voter.last() <= hours * 3_600_000;
     }
 
+    /** The sites to vote on, which open with a click. */
+    public void sendLinks(Audience to) {
+        for (String link : plugin.settings().links) {
+            plugin.messages().line(to, "vote.link", "link", Component.text(link.replaceAll("^https?://(www\\.)?|/$", "")).clickEvent(ClickEvent.openUrl(link)));
+        }
+    }
+
     /** Those with the most votes this month. Placeholders ask for it all the time, so it is up to 5 seconds old. */
     public List<Voter> top() {
         long now = System.currentTimeMillis();
         if (now < topUntil) return top;
         YearMonth month = month();
         List<Voter> best = voters.values().stream().filter(voter -> voter.votesIn(month) > 0)
-                .sorted(Comparator.comparingInt((Voter voter) -> -voter.votesIn(month)).thenComparingLong(Voter::last)).limit(10).toList();
+                .sorted(Comparator.comparingInt((Voter voter) -> -voter.votesIn(month)).thenComparingLong(Voter::last)).limit(MOST_TOP).toList();
         top = best;
         topUntil = now + TOP_MILLIS;
         return best;

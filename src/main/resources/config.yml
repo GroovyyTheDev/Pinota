@@ -33,6 +33,9 @@ votes:
   say-after: 2           # seconds. Votes from several sites come together, and this makes it one line in the chat
   particles: happy_villager   # around someone who votes. none for nothing
   backups: 7             # copies of votes.db, one for each day. 0 for none
+  links: []              # where to vote, for example ["https://example.com/vote"]. For /pinota links, the menu and reminders
+  remind-every: 0        # minutes between reminders for players who have not voted. 0 for none
+  remind-after: 24       # hours after a vote until a player is reminded again
 
   # Every line is rolled by itself. A chance is optional, and a / makes it a command of the console:
   #   "diamond 3", "25% golden_apple", "10% /eco give <player> 500"

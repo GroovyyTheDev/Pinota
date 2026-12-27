@@ -2,6 +2,10 @@
 
 ## 1.2.0
 
+- `/pinota menu` shows the votes, the next party and the top voters in a menu, and admins can start a party there. Every item can be changed in the new folder `menus`, which also takes menus of your own
+- `/pinota links` shows where to vote. The sites go in `votes.links` in `config.yml`
+- `remind-every` in `config.yml` reminds players who have not voted. It is off until you set it
+- `%pinota_top_1_name%` goes up to number 99, and `%pinota_vote_links%` is new
 - `/pinota reload` lists every mistake in the files in the chat, with the line if a file cannot be read. It also names places that are not there
 - The text of the bar is sent at most twice a second, and the particles around a pinata half as often. The length of the bar still follows every hit
 

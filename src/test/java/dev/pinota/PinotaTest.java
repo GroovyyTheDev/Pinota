@@ -493,6 +493,33 @@ class PinotaTest {
     }
 
     @Test
+    void remindsThoseWhoHaveNotVoted() throws IOException {
+        PlayerMock steve = server.addPlayer("Steve");
+        PlayerMock alex = server.addPlayer("Alex");
+        PlayerMock staff = server.addPlayer("Staff");
+        staff.addAttachment(plugin, "pinota.remind", false);
+        vote("Alex");
+        server.getScheduler().performTicks(2400);
+        for (PlayerMock player : List.of(steve, alex, staff)) {
+            while (player.nextComponentMessage() != null) { }
+        }
+        server.getScheduler().performTicks(3 * 1200);
+        assertNull(steve.nextComponentMessage()); // it is off
+
+        set("config.yml", "votes.remind-every", 2);
+        set("config.yml", "votes.links", List.of("https://example.com/vote", "example.com", "ftp://example.com"));
+        assertEquals(2, plugin.problems().size());
+        server.getScheduler().performTicks(2 * 1200);
+        assertTrue(PlainTextComponentSerializer.plainText().serialize(steve.nextComponentMessage()).contains("You have not voted for a while"));
+        Component link = steve.nextComponentMessage();
+        assertEquals(" - example.com/vote", PlainTextComponentSerializer.plainText().serialize(link));
+        assertTrue(link.toString().contains("https://example.com/vote"));
+        assertNull(steve.nextComponentMessage());
+        assertNull(alex.nextComponentMessage());
+        assertNull(staff.nextComponentMessage());
+    }
+
+    @Test
     void reloadShowsTheMistakesInTheChat() throws IOException {
         PlayerMock admin = server.addPlayer("Admin");
         admin.setOp(true);

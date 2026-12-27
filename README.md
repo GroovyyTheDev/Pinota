@@ -13,6 +13,7 @@ A pinata appears, everyone hits it, sweets fly out, and it runs, kicks and jumps
 - A reward is one line: `"25% diamond 3"`. Or hold an item and use `/pinota reward`.
 - Any mob can be a pinata, with its own size, colours, tricks and rewards, and a hologram above it with the hits left, the time and who leads.
 - Votes of players who are away wait for them, and a party that a crash cuts off starts again.
+- `/pinota menu` shows votes, top voters and the next party. Every [item of it](docs/CONFIGURATION.md#menus) can be changed, as in DeluxeMenus.
 - Players with slow computers can hide the crowd with `/pinatavisibility`.
 
 ## Install
@@ -28,6 +29,8 @@ One jar for Paper, Purpur and Folia, from 1.21.4 to the newest 26.x. Needs Java 
 | Command | What it does | Permission |
 | --- | --- | --- |
 | `/pinota` | What is going on, and how far the next party is | `pinota.use` (everyone) |
+| `/pinota menu` | Votes, top voters and the next party in a menu | `pinota.use` |
+| `/pinota links` | Where to vote | `pinota.use` |
 | `/pinota votes [player]`, `/pinota top` | Who voted how often | `pinota.use` |
 | `/pinatavisibility [hide\|show\|toggle\|status]` | Hide other players during parties | `pinota.visibility` (everyone) |
 | `/pinota go` | Teleport to the pinata | `pinota.go` (operators) |
@@ -55,7 +58,7 @@ frog:
       1: ["diamond_block"]
 ```
 
-See [Configuration](docs/CONFIGURATION.md) for everything: schedules, places, tricks, rewards with conditions, texts and placeholders.
+See [Configuration](docs/CONFIGURATION.md) for everything: schedules, places, menus, reminders to vote, tricks, rewards with conditions, texts and placeholders.
 
 **PlaceholderAPI:** `%pinota_votes%`, `%pinota_party_left%`, `%pinota_top_1_name%` and [more](docs/CONFIGURATION.md#placeholders).
 

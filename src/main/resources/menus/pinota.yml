@@ -1,0 +1,90 @@
+# The menu of /pinota menu. It is written like a menu of DeluxeMenus, so most items can be copied from one to the other.
+# You can add as many menus as you like: put another file next to this one, like top.yml, and open it with
+# "[menu] top" on an item. Everything is explained here:
+# https://github.com/GroovyyTheDev/Pinota/blob/main/docs/CONFIGURATION.md#menus
+#
+# Colours, everywhere: <red>, <#33ccff>, <hotpink>, <gradient:red:gold>, &c, &#33ccff, {#33ccff} and #33ccffHello.
+# Values: {player} {votes} {votes_month} {votes_waiting} {party_votes} {party_goal} {party_left} {party_next} {party_on}
+# {top_1_name} {top_1_votes} {vote_links} {visibility}, and those of PlaceholderAPI.
+
+menu_title: "<gradient:#ff5484:#b87cff><b>Piñata parties"
+size: 27
+
+# Slots are counted from 0, at the top left: one (4), some of them (0-8) or a list (["0-8", 13]).
+# If two items want the same slot, the one higher up in the file gets it.
+items:
+  # An item only shows if its view_requirement is met. This one needs a goal in config.yml.
+  votes:
+    material: firework_rocket
+    slot: 10
+    display_name: "<#ffd068>Next party"
+    lore:
+      - "<gray>Votes: <white>{party_votes}<gray>/{party_goal}"
+      - "<gray>Still needed: <white>{party_left}"
+    view_requirement:
+      requirements:
+        goal: { type: ">", input: "{party_goal}", output: "0" }
+  clock:
+    material: clock
+    slot: 4
+    display_name: "<#ffd068>Party by the clock"
+    lore:
+      - "<gray>Starts in <white>{party_next}"
+    view_requirement:
+      requirements:
+        planned: { type: "!string equals", input: "{party_next}", output: "-" }
+  links:
+    material: emerald
+    slot: 22
+    display_name: "<#66ff83>Vote"
+    lore:
+      - "<gray>Click to see where"
+    view_requirement:
+      requirements:
+        links: { type: ">", input: "{vote_links}", output: "0" }
+    click_commands:
+      - "[close]"
+      - "[player] pinota links"
+  you:
+    material: head-{player}
+    slot: 12
+    display_name: "<#66ff83>Your votes"
+    lore:
+      - "<gray>This month: <white>{votes_month}"
+      - "<gray>In all: <white>{votes}"
+  top:
+    material: gold_ingot
+    slot: 14
+    display_name: "<#ffd068>Top voters"
+    lore:
+      - "<gray>1. <white>{top_1_name} <gray>- {top_1_votes}"
+      - "<gray>2. <white>{top_2_name} <gray>- {top_2_votes}"
+      - "<gray>3. <white>{top_3_name} <gray>- {top_3_votes}"
+      - ""
+      - "<gray>Click to see all"
+    click_commands:
+      - "[menu] top"
+      - "[sound] ui.button.click 0.5"
+  visibility:
+    material: ender_eye
+    slot: 16
+    display_name: "<#52d3ff>Other players during parties"
+    lore:
+      - "<gray>They are <white>{visibility}<gray>. Click to change it"
+    view_requirement:
+      requirements:
+        allowed: { type: has permission, permission: pinota.visibility }
+    click_commands:
+      - "[player] pinota visibility toggle"
+      - "[sound] ui.button.click 0.5"
+  # Only admins see this one.
+  start:
+    material: tnt
+    slot: 26
+    display_name: "<#ff5484>Start a party"
+    view_requirement:
+      requirements:
+        admin: { type: has permission, permission: pinota.admin }
+    click_commands:
+      - "[close]"
+      - "[player] pinota start"
