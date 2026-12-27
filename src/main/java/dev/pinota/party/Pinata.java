@@ -59,6 +59,9 @@ public final class Pinata {
     /** Everything it does by itself is a multiple of this many ticks. */
     private static final int STEP = 5;
     private static final int BAR_TICKS = 20;
+    /** Between two texts of the bar. They go to everyone, and its length already follows every hit. */
+    private static final int BAR_TEXT_TICKS = 10;
+    private static final int PARTICLE_TICKS = 10;
     /** Sweets that fly around at the same time. Many players hit it many times a second. */
     private static final int MOST_SWEETS = 15;
     /** Between two sounds of a hit. More of them are one loud noise, and everyone gets each. */
@@ -92,6 +95,7 @@ public final class Pinata {
     private double size;
     /** Whether it was hit since the bar was sent. */
     private boolean barIsOld = true;
+    private int barTextAge = -BAR_TEXT_TICKS;
     private final AtomicInteger sweets = new AtomicInteger();
     private boolean over;
 
@@ -227,7 +231,7 @@ public final class Pinata {
             mob.setCustomNameVisible(true);
             updateTexts();
         }
-        showParticles();
+        if (age % PARTICLE_TICKS == 0) showParticles();
         if (age % roundUp(type.movement().every()) == 0) {
             walk.keepLoaded();
             Location back = walk.move();
@@ -253,9 +257,11 @@ public final class Pinata {
         Component name = name();
         if (hologram == null) mob.customName(name);
         else hologram.write(state(name));
-        bar.name(plugin.messages().component("party.bar", "pinata", name, "hits", left()));
         bar.progress(Math.clamp((float) left() / needed, 0, 1));
-        barIsOld = false;
+        barIsOld = age - barTextAge < BAR_TEXT_TICKS; // the next step does it
+        if (barIsOld) return;
+        barTextAge = age;
+        bar.name(plugin.messages().component("party.bar", "pinata", name, "hits", left()));
     }
 
     private Hologram.State state(Component name) {

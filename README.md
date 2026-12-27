@@ -34,7 +34,7 @@ One jar for Paper, Purpur and Folia, from 1.21.4 to the newest 26.x. Needs Java 
 | `/pinota start [pinata] [place]`, `/pinota stop` | Start or end a party | `pinota.admin` (operators) |
 | `/pinota place add <name> [radius]` | Let pinatas appear where you stand | `pinota.admin` |
 | `/pinota reward <pinata> hit 25` | Add the item in your hand as a reward | `pinota.admin` |
-| `/pinota reload` | Read the files again | `pinota.admin` |
+| `/pinota reload` | Read the files again, and see what is wrong in them | `pinota.admin` |
 
 `/pinata` works too. There are [more for votes and places](docs/CONFIGURATION.md#commands).
 
@@ -63,10 +63,10 @@ See [Configuration](docs/CONFIGURATION.md) for everything: schedules, places, tr
 
 | 40 players online | No party | A pinata is out | Everyone hits it |
 | --- | --- | --- | --- |
-| Time for a tick | 1.8 ms | 1.9 ms | 2.9 ms |
-| Sent to each player | 0.2 KB/s | 1.4 KB/s | 5.5 KB/s |
+| Time for a tick | 1.9 ms | 2.1 ms | 3.2 ms |
+| Sent to each player | 0.2 KB/s | 1.1 KB/s | 4.8 KB/s |
 
-A server has 50 ms for each tick. By itself, a hit takes about 0.02 ms and a vote 0.02 to 0.03 ms, with rewards, texts and everything else. Votes are saved on a thread of their own, so the disk never holds up a tick. The hologram rides on the pinata, so moving it sends nothing. However many players hit at once, the bar and the hologram change at most four times a second, a hit makes a sound at most ten times a second, and no more than 15 sweets fly around until it breaks.
+A server has 50 ms for each tick. By itself, a hit takes about 0.02 ms and a vote 0.02 to 0.03 ms, with rewards, texts and everything else. Votes are saved on a thread of their own, so the disk never holds up a tick. The hologram rides on the pinata, so moving it sends nothing. However many players hit at once, the bar and the hologram change at most four times a second and the text of the bar twice, a hit makes a sound at most ten times a second, and no more than 15 sweets fly around until it breaks.
 
 If your players have slow connections, `animation: 0` in `config.yml` stops the moving colours, which are most of what is sent while nobody hits it.
 

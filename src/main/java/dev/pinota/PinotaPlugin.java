@@ -17,6 +17,7 @@ import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.Nullable;
+import org.yaml.snakeyaml.error.MarkedYAMLException;
 
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -130,15 +131,20 @@ public class PinotaPlugin extends JavaPlugin {
     /**
      * Reads the files. A party that is on already goes on as it was.
      *
-     * @return false if one of them is not valid YAML. Nothing changes then, and the console says where the mistake is.
+     * @return false if one of them is not valid YAML. Nothing changes then, and {@link #problems} says where the mistake is.
      */
     public boolean reload() {
         boolean first = settings == null;
-        YamlConfiguration config = read("config.yml");
-        YamlConfiguration pinatas = read("pinatas.yml");
-        YamlConfiguration texts = read("messages.yml");
-        YamlConfiguration spots = read("places.yml");
-        if (config == null || pinatas == null || spots == null || texts == null && !first) return false;
+        List<String> broken = new ArrayList<>();
+        YamlConfiguration config = read("config.yml", broken);
+        YamlConfiguration pinatas = read("pinatas.yml", broken);
+        YamlConfiguration texts = read("messages.yml", broken);
+        YamlConfiguration spots = read("places.yml", broken);
+        broken.forEach(getLogger()::severe);
+        if (config == null || pinatas == null || spots == null || texts == null && !first) {
+            problems = broken;
+            return false;
+        }
 
         List<String> found = new ArrayList<>(repeated("config.yml"));
         found.addAll(repeated("pinatas.yml"));
@@ -146,10 +152,11 @@ public class PinotaPlugin extends JavaPlugin {
         places.use(spots, found);
         if (texts != null) messages.use(texts, found);
         else getLogger().severe("Until messages.yml is fixed, all texts are those that come with Pinota.");
+        // other plugins can still be about to load their worlds
+        if (first) Bukkit.getGlobalRegionScheduler().runDelayed(this, task -> places.missing().forEach(getLogger()::warning), 100);
+        else found.addAll(places.missing());
         problems = found;
         found.forEach(getLogger()::warning);
-        // other plugins can still be about to load their worlds
-        Bukkit.getGlobalRegionScheduler().runDelayed(this, task -> places.missing().forEach(getLogger()::warning), first ? 100 : 1);
         if (!config.isSet("stats")) {
             getLogger().info("Pinota counts servers and players for its website. What it sends is in the README. To turn it off, add this to config.yml: stats: false");
         }
@@ -171,7 +178,7 @@ public class PinotaPlugin extends JavaPlugin {
         return held;
     }
 
-    /** What the last reload found, one line for each. */
+    /** What the last reload found, one line for each mistake. */
     List<String> problems() {
         return problems;
     }
@@ -181,8 +188,16 @@ public class PinotaPlugin extends JavaPlugin {
                 Objects.requireNonNull(PinotaPlugin.class.getResourceAsStream("/" + name), name), StandardCharsets.UTF_8));
     }
 
-    /** Null if it has a mistake. */
+    /** Null if it has a mistake, which the console names. */
     public @Nullable YamlConfiguration read(String name) {
+        List<String> broken = new ArrayList<>();
+        YamlConfiguration yaml = read(name, broken);
+        broken.forEach(getLogger()::severe);
+        return yaml;
+    }
+
+    /** @param broken gets a line that says what is wrong if the file is not valid YAML */
+    private @Nullable YamlConfiguration read(String name, List<String> broken) {
         Path file = getDataPath().resolve(name);
         YamlConfiguration yaml = new YamlConfiguration();
         if (!Files.exists(file)) {
@@ -193,9 +208,18 @@ public class PinotaPlugin extends JavaPlugin {
             yaml.load(file.toFile());
             return yaml;
         } catch (IOException | InvalidConfigurationException e) {
-            getLogger().severe(name + " cannot be read. The mistake is in one of these lines or just above, often a missing quote or wrong spaces: " + e.getMessage());
+            broken.add(name + " cannot be read: " + reason(e));
             return null;
         }
+    }
+
+    /** The parser says it in up to ten lines, with a part of the file. */
+    private static String reason(Exception error) {
+        if (error.getCause() instanceof MarkedYAMLException yaml && yaml.getProblemMark() != null) {
+            return yaml.getProblem() + ". The mistake is in line " + (yaml.getProblemMark().getLine() + 1)
+                    + " or just above, often a missing quote or wrong spaces";
+        }
+        return String.valueOf(error.getMessage());
     }
 
     /** All or nothing, so a full disk does not leave half a file. */

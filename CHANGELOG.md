@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+
+- `/pinota reload` lists every mistake in the files in the chat, with the line if a file cannot be read. It also names places that are not there
+- The text of the bar is sent at most twice a second, and the particles around a pinata half as often. The length of the bar still follows every hit
+
 ## 1.1.0
 
 Rewards

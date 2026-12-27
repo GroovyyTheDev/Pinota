@@ -26,6 +26,8 @@ final class PinotaCommand implements TabExecutor {
 
     private static final List<String> FOR_ALL = List.of("votes", "top", "visibility");
     private static final List<String> FOR_ADMINS = List.of("start", "stop", "place", "reward", "vote", "setvotes", "month", "waiting", "backup", "reload", "help");
+    /** Of the files, after a reload. More would fill the whole chat. */
+    private static final int MOST_PROBLEMS = 8;
     /** Of one /pinota vote. */
     private static final int MOST_VOTES = 1000;
     private static final Set<String> FOR_PLAYERS = Set.of("go", "reward");
@@ -131,13 +133,13 @@ final class PinotaCommand implements TabExecutor {
     }
 
     private void reload(CommandSender sender) {
-        if (!plugin.reload()) {
-            send(sender, "reload-failed");
-            return;
-        }
+        boolean worked = plugin.reload();
         List<String> problems = plugin.problems();
-        send(sender, "reloaded", "count", plugin.settings().typeNames().size());
-        if (!problems.isEmpty()) send(sender, "reload-problems", "count", problems.size(), "problem", problems.getFirst());
+        if (worked) send(sender, "reloaded", "count", plugin.settings().typeNames().size());
+        else send(sender, "reload-failed");
+        if (worked && !problems.isEmpty()) send(sender, "reload-problems", "count", problems.size(), "problem", problems.getFirst());
+        problems.stream().limit(MOST_PROBLEMS).forEach(problem -> plugin.messages().line(sender, "reload-problem", "problem", problem));
+        if (problems.size() > MOST_PROBLEMS) plugin.messages().line(sender, "reload-more", "count", problems.size() - MOST_PROBLEMS);
     }
 
     private void global(Runnable work) {

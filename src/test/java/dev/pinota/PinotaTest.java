@@ -5,6 +5,8 @@ import dev.pinota.party.Places;
 import dev.pinota.reward.Reward;
 import dev.pinota.reward.Rewards;
 import dev.pinota.votes.Voter;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.configuration.MemoryConfiguration;
@@ -478,8 +480,42 @@ class PinotaTest {
         write("messages.yml", "onne: hi\nvote: { one: { chat: hi, sound: entity.player.levlup }, two: { a: b }, thanks: { action-bar: hi } }\nstarted: { title: hi }");
         assertEquals(4, plugin.problems().size(), plugin.problems().toString());
         write("places.yml", "arena: { world: wrold, at: 1 2 3 }\nhall: { world: world, at: 1 2 }");
-        assertEquals(5, plugin.problems().size(), plugin.problems().toString());
+        assertEquals(6, plugin.problems().size(), plugin.problems().toString());
         assertEquals(1, plugin.places().missing().size());
+    }
+
+    private static String chat(PlayerMock player) {
+        StringBuilder all = new StringBuilder();
+        for (Component line = player.nextComponentMessage(); line != null; line = player.nextComponentMessage()) {
+            all.append(PlainTextComponentSerializer.plainText().serialize(line)).append('\n');
+        }
+        return all.toString();
+    }
+
+    @Test
+    void reloadShowsTheMistakesInTheChat() throws IOException {
+        PlayerMock admin = server.addPlayer("Admin");
+        admin.setOp(true);
+        chat(admin);
+        admin.performCommand("pinota reload");
+        assertEquals(1, chat(admin).lines().count());
+
+        Files.writeString(plugin.getDataPath().resolve("config.yml"), "party: { vots: 5, places: [hall] }");
+        admin.performCommand("pinota reload");
+        String said = chat(admin);
+        assertTrue(said.contains("Mistakes in the files: 2"), said);
+        assertTrue(said.contains("\n - config.yml: party.vots") && said.contains("there is no place 'hall'"), said);
+
+        Files.writeString(plugin.getDataPath().resolve("config.yml"), "party:\n  votes: 5\n  bar: \"off\n");
+        admin.performCommand("pinota reload");
+        said = chat(admin);
+        assertTrue(said.contains("nothing changed") && said.contains("- config.yml cannot be read: "), said);
+        assertTrue(said.contains("The mistake is in line "), said);
+        assertEquals(2, said.lines().count(), said);
+
+        Files.writeString(plugin.getDataPath().resolve("config.yml"), "a: 1\nb: 1\nc: 1\nd: 1\ne: 1\nf: 1\ng: 1\nh: 1\ni: 1\nj: 1");
+        admin.performCommand("pinota reload");
+        assertTrue(chat(admin).endsWith("and 2 more, which are in the console.\n"));
     }
 
     @Test

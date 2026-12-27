@@ -9,7 +9,7 @@ Pinota has four files in `plugins/Pinota`:
 | `messages.yml` | every text, title and sound |
 | `places.yml` | where pinatas appear. `/pinota place` writes it |
 
-After a change, use `/pinota reload`. The console names every setting that is not there or makes no sense, and `/pinota reload` says how many there are. When a file cannot be read at all, everything stays as it was. If that happens while the server starts, votes still count, and their rewards wait until the file is fixed and read again. A setting that is not in a file has its default, so you can delete what you do not need.
+After a change, use `/pinota reload`. It lists every setting that is not there or makes no sense, in the chat and in the console. When a file cannot be read at all, it says in which line, and everything stays as it was. If that happens while the server starts, votes still count, and their rewards wait until the file is fixed and read again. A setting that is not in a file has its default, so you can delete what you do not need.
 
 Votes are in `votes.db`. Do not edit it while the server runs. A copy for each of the last 7 days is in `backups`, and `/pinota backup` makes one right away, of which the last 7 stay too. To go back to one, stop the server, delete `votes.db`, `votes.db-wal` and `votes.db-shm`, and put the copy there as `votes.db`.
 
